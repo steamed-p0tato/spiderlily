@@ -23,6 +23,12 @@ OUT_PNG = REPO / "assets" / "spiderlily-ascii.png"
 CHARSET = "$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. "[::-1]
 INTERVAL = len(CHARSET) / 256
 
+# Tight crop around the bloom + stem: the photo's top ~140px is empty black
+# sky. Ascify-Art has no auto-crop, so this is the equivalent of cropping the
+# source before importing. SCALE raised from the 0.09 default for denser detail.
+CROP = (0, 140, 736, 736)
+SCALE = 0.13
+
 
 def get_char(h: int) -> str:
     return CHARSET[math.floor(h * INTERVAL)]
@@ -32,9 +38,10 @@ def main() -> None:
     from PIL import Image, ImageDraw, ImageFont
 
     im = Image.open(SRC).convert("RGB")
+    im = im.crop(CROP)
     width, height = im.size
     im = im.resize(
-        (int(0.09 * width), int(0.09 * height * (10 / 18))),
+        (int(SCALE * width), int(SCALE * height * (10 / 18))),
         Image.Resampling.NEAREST,
     )
     width, height = im.size

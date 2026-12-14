@@ -12,51 +12,58 @@ Phase 1 extraction).
 — see [`tools/make_demo.py`](tools/make_demo.py) to regenerate it.*
 
 <p align="center">
-  <img src="assets/spiderlily-ascii.png" alt="spiderlily.jpg rendered as ASCII art" width="660">
+  <img src="assets/spiderlily-ascii.png" alt="spiderlily.jpg rendered as ASCII art" width="760">
 </p>
 
-```text
-`                                         ..          ..``.
-                                                        .
-                                       .
-                                                                 .
-                               . c                               '
-                .          '`....,.`  ..'' ....
-              .  ....   .' .        ..`.. ... .. '  ..
- .                              .^:;           .  '''..
-                                     `j              ...
-                        .~   x^i)?. .^_]
-                     !,,'^`,.'. '|x'''-{            .      .
-               .   .`}1"^'"}i:`_.|\m^,)|1.`. .              ^'  '
-              m   .`l}<_'}[\:'`l+?](^"\tX^":)>.           .`    .'
- .            + `"'`1();1rtifnjv\"`)I1C\I,l^:\j`.. .             .
-        `   .~..(?,\\~--Cfr_/+`}\\[^-{>)+))?],r0` ^   { .
-    '       .>(^U/<>/+["+(j}+ .;n.^:fO::[+-?l_)v,l`  }.(
-     ^ ^  >  +t}_v+\j(<)x+}I^1tJ"<~<+zlf]>d|n-\_;i^`'[          l
-    .  '.."^]:ut[^l\f+]}Yv-i1\),i"tI\tl!\||v'|/,:`^^'',. .     .
- { < "  ?._,^"^}u?,xj}"iQ?I'I|/C~",r|}^."1/r-1t"^I?n.'.....  ,
-  ' ~ .] ] '>+|l!jf~[xnw`+{`jj;1\U?_|?`}~];lQli~u..'' :.'.)    !
-    I    >~ .;I//rj/?+I-/(>}1}<<i:{l^~1[.f'.>[>+;|Qt[.:.   .,.
- ,    ,+``'l>+1?[IX!} `'!?{?]<:<[jI?i~?_tt)_)}|)1>.?>|b I   .l.
- .   [   ^    . <?-  ,)x(,~<|v+'LY\{>~+;'._" ^{'.)1.^. .'`l..  i
- .:  " ...',i+::| `;/f("::--{t?UjQ^.^_|u)`.+[^'~'.t"'  >... I
-   .^' ^ .....l"] t~i''i|1`f'_}cu:'.'r!)`:.`1^`|I:";`.>|^
-      ``I+.''. '''`^ i]-1. .,'1fc^^._";]^:':\''`^"'`^...
-    l     "'>``'.``?^`^~il  .^'^}~.'I.^.]  ]^..'...?;:      .:[
-          ';!?''.       .),.   (..  ..`   !
-                               {
-                               O
-           .                  .#               ...
-                              .(
-                           .  ,
-                              _
-                              t
-                              |.   . .
-```
+````text
+                  .          .                                         .....
+ .        .                                 .i     .^`         .     ..^.  ''..   .
+                                                     '`f                  .   ...
+.                                         Z:`-`]< .   :}?.
+                                .!'i  ` ' ['`')l{I"^.`.{__                       . .
+                              ^~}]``,```.'' ' `/x/I.".:[{[. .                       .  '
+                      `      .1|t^^:^``i>i::^?.<[\).`^,}j[,.`...                      `..
+                           .`^~ru-"l'^cjl;`.`,^I()]x^I"1u(>.'fm~'...                  `.
+ .                   " . ....l~(r}^ ?\)(^`'"iai<i?/|`^[|1[j,">^!/}^,                 '      ...
+  .                 ., i'^'. i)/1~^!\tw^cj?rtt![".?}!`(jn\i;")^:+\ot..   .          '         .
+   I.      .       t,''}.^'.>f>{\i.Crj\"\+/)|r~[_`[-_{|))z,^,;ii.)t_;`'..}        ..
+    i      I      `!l.`':c."\/^|?{{/n|rf|ri..)tj/\u,X,>-]?-1\u|),:/fz`' ''  . .  l          .
+     ^.     !     z>i':~X-{ \_ ')`rO\rt-|? .1`1.`IlL{[]l!{1\]}?C)~?|c" l.'. .; .?
+       ` ._  "    ftt-:1X(_))x})`"ncUjt-"!|^1(i`:_:-]Xb1+>:- {(<"}_\]l|+^'^.\ t
+   .~  .I ~    >   _?n-;cj>{-(~[/}rzjd_,l_{k\f)[!!`,JUflt>-~.1(_^itvr^""^"',1               '
+    .[    !^.'``"+.'ntn["I:)Iti+-)(Xxn-{<|))]^I:;^l^ftc;:+1tz|v\^\|)"`,``':`''^`  >        i
+.'  < ..   `.]`^;>:^l>x<~>`+fj.>!ii|[>[^"v_1c>+^^1Iht// :>i}|rQ[]((,:-`".] ..^.` r '     )
+  ?  ;  "  .(..').`^`,i\x?i;|t_C~+>Xxf/`iff_>U1}fI+tf|/:`:X/|L\I-_l"_+f}}1 .'..'^'.   .i     &
+   :. ;   ?  1  .^,I::~>t\|f^!tvf>'`~|p`Jtx1:--)uiI{f)`;}{-[/^vO}),^})j;  '. .I^'" .~'      .
+    .? ?   :. +~ii|/[-;z_t)[~<i|/f;?.\~.{n?>)]>!|v}>_j<{1?>! +|?>)`~!~?_)lL. +  '{'.    .) .
+      .}''   }i`` 'i\|crt)\\]+~+t~\(1]"+"l!f?1]+l>|+~,[I`~,,> .! [+[,?,1-)1_?: .     l;  . .
+`1       >!'.'"^`<^?})_;'!,;;- .^,`i,;_[<:b|[?)jtIb"<}{;]r)~\\_})[>(|{(}"'i]|(`  `(.'. .i^
+.   lB     ^`.^ .hI',`.'[,:> '.">l?/{}r[[v{_l~|JCU>i>`);||/(1|fQ1_x[`|[+t^;I[~:,'`'.'!...   .)
+I ..  I  ]`  }  .]. ...1r<  `+>\mv/~>U+!+/|\-+t/}\?;;_}-+}'`'~<:..'i..)i{.` .   .'^`.     -"
+  `.    ,...'..<]U[!_-nr( "l{j/t)1i]1l`_;|C?-Cu{m)".`Of\|']^" !t-:'^-`) \['`'.'I^...   _,
+     :   ... '.  .I''.n)^ .i.'.^^ ]1_,'|'I++n_vJ"''``l{f__`:~X^{>_-;'^`.`!]+.```.''l,
+      .'`i. ..''''` . ]<,.I^l'"`.n<{1' ~`'?]nur,:.'`.`?~1[,^"-.c+`^`:+',''''';,`
+        .``^!+,''`'.  ._.'.`` i.[d\-j.].^`'^tvc].`[`_^l;~"''t^,?1'^`^``-`'`"~. `       '      .
+    .>       ,`,I"` '..:^'.i"( "_')[(`..^'.. <)xU'``{`."'^;^.`^\"''...... >        .       ')
+       .i       `'`^[I''^^),", `.`:t1"..  .'.f"_t\ ..,.`.i`` .'... .. .  ?  ..;<]_J0|(i.'.
+               "I'+]i.`'    .      `|"".    ./.     ..'`    ..         I
+                                            '|      .          `~' '?
+                                            `r                                   `
+                                            ^r
+                                            !w                          ....
+                                   . .      f`                 .
+                                         . .\.
+                                            |.
+  .                                         \
+                                           .f
+                                           ^\
+                                           ^j
+                                           ld
+````
 
 *ASCII art generated from [`spiderlily.jpg`](spiderlily.jpg) with
-[Ascify-Art](https://github.com/Akascape/Ascify-Art) (default charset, scale
-0.09, 66×36) — see [`tools/ascify_spiderlily.py`](tools/ascify_spiderlily.py) to
+[Ascify-Art](https://github.com/Akascape/Ascify-Art) (default charset, tight crop,
+scale 0.13, 95×43) — see [`tools/ascify_spiderlily.py`](tools/ascify_spiderlily.py) to
 regenerate. Plain text: [`assets/spiderlily-ascii.txt`](assets/spiderlily-ascii.txt).*
 
 **Status: Phase 3 complete.** Engine + CLI implemented and verified.
