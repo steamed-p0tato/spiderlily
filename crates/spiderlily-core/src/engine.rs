@@ -131,12 +131,14 @@ pub struct Response {
     pub latency_us: u128,
 }
 
+#[derive(Clone)]
 struct CompiledExtractor {
     slot: String,
     regex: Regex,
     group: usize,
 }
 
+#[derive(Clone)]
 struct CompiledRule {
     rule: Rule,
     regex_set: Option<RegexSet>,
@@ -176,6 +178,8 @@ struct Scored {
 }
 
 /// A compiled, ready-to-serve rule pack. Build with [`Engine::from_pack`].
+/// Cheap to clone (shares nothing per request; clones are explicit).
+#[derive(Clone)]
 pub struct Engine {
     rules: Vec<CompiledRule>,
     phrase_automaton: Option<AhoCorasick>,

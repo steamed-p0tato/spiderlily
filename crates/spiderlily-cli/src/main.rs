@@ -26,6 +26,7 @@ use spiderlily_core::{Engine, SessionMemory};
 use serde::{Deserialize, Serialize};
 
 mod tui;
+mod cloud;
 
 /// Built-in default rule pack: `examples/domain-support-50.json` at build time.
 const DEFAULT_PACK_JSON: &str = include_str!("../../../examples/domain-support-50.json");
@@ -38,6 +39,11 @@ Usage:
   spiderlily --rules <pack.json> --eval <evals.jsonl>
   spiderlily --rules <pack.json> --eval <evals.jsonl> --bench-qps [N]
   lily                                   same as spiderlily (built-in default pack)
+
+Hosted server (spiderlily-server) cloud commands:
+  lily login --url <https://...> --key <sl_live_...>
+  lily deploy <pack.json>
+  lily stats
 
 Options:
   --rules <pack.json>    Rule pack JSON (see schemas/rule_schema.json).
@@ -506,6 +512,10 @@ fn run_bench_qps(engine: &Engine, path: &str, measured: u64) -> Result<BenchRepo
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Cloud subcommands bypass flag parsing entirely.
+    if let Some(code) = cloud::dispatch(&args) {
+        return ExitCode::from(code as u8);
+    }
     let cfg = match parse_args(&args) {
         Ok(Some(cfg)) => cfg,
         Ok(None) => {

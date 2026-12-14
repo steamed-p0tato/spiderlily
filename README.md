@@ -50,7 +50,9 @@ spiderlily/
     spiderlily-core/            engine: normalizer, matcher, SessionMemory,
                                 calibrated arbiter (src/engine.rs,
                                 src/normalizer.rs, types in src/lib.rs)
-    spiderlily-cli/             REPL + --eval batch metrics (src/main.rs)
+    spiderlily-cli/             TUI + REPL + --eval + lily login/deploy/stats (src/main.rs)
+    spiderlily-server/          multi-tenant HTTP API: OpenAI-compatible proxy,
+                                hot-swappable packs, escalation logs (src/)
 ```
 
 ## Rule packs
@@ -119,9 +121,33 @@ cargo run -p spiderlily-cli -- --rules examples/sample-pack.json --eval examples
 #   curl -fsSL https://raw.githubusercontent.com/steamed-p0tato/spiderlily/main/install.sh | sh
 ```
 
+### Hosted API (`spiderlily-server` + cloud commands)
+
+One binary serves many tenants, each with its own hot-swappable rule pack,
+plus an OpenAI-compatible endpoint with upstream escalation forwarding:
+
+```sh
+# Mint a tenant (prints the raw key once; only its hash is stored)
+cargo run -p spiderlily-server -- create-tenant --name acme
+
+# Serve (tenants, packs, escalation logs under ./data, single binary, no DB)
+cargo run -p spiderlily-server -- serve --bind 0.0.0.0:3000
+
+# From anywhere: point lily at it, deploy a pack, check stats
+lily login --url https://api.example.com --key <sl_live_...>
+lily deploy examples/domain-support-50.json   # validated locally, then PUT /v1/packs
+lily stats                                    # rules · hits · escalations · hit rate
+```
+
+Key endpoints (all `Authorization: Bearer <key>` except `/health`):
+`POST /v1/respond`, `POST /v1/chat/completions` (OpenAI shape +
+`X-Spiderlily-Hit/Rule` headers; misses forward to the tenant upstream or
+return a clean escalation payload), `PUT /v1/packs` (validate → compile →
+atomic swap), `GET /v1/stats`.
+
 ## Build / test
 
 ```sh
-cargo test --workspace     # 83 tests: core (matching/scoring) + CLI/TUI
+cargo test --workspace     # 94 tests: core + CLI/TUI/cloud + server integration
 cargo clippy --workspace
 ```

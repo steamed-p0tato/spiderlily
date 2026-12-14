@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/spiderlily-core", "crates/spiderlily-cli"]
+members = ["crates/spiderlily-core", "crates/spiderlily-cli", "crates/spiderlily-server"]
 
 [workspace.package]
 version = "0.1.1"

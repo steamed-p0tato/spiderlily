@@ -29,6 +29,7 @@ pub struct Normalized {
 /// lookups. Candidates from the index are still verified with an exact
 /// 1-edit check, and correction stays conservative: exactly one
 /// vocabulary word one edit away, or nothing.
+#[derive(Debug, Clone)]
 pub struct TypoIndex {
     /// Vocabulary words by index (deduplicated).
     words: Vec<String>,
