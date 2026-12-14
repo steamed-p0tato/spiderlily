@@ -4,9 +4,7 @@
 
 # SpiderLily
 
-A fast, scalable, zero-LLM conversational rule engine in Rust, inspired by
-[`huggingface/pybot`](../pybot) (see [`ARCHITECTURE.md`](ARCHITECTURE.md) for the
-Phase 1 extraction).
+A fast, scalable, zero-LLM conversational rule engine in Rust.
 
 **Status: Phase 3 complete.** Engine + CLI implemented and verified.
 
@@ -18,7 +16,7 @@ spiderlily/
   ARCHITECTURE.md               Phase 1: pybot extraction (approved)
   assets/
     logo.png                    project logo (README header)
-    demo.gif                    terminal demo (Usage section, via gifos)
+    demo.gif                    terminal demo (Usage section)
   schemas/
     rule_schema.json            JSON Schema (draft 2020-12) for rule packs
   examples/
@@ -73,9 +71,6 @@ Engine semantics:
 <p align="center">
   <img src="assets/demo.gif" alt="SpiderLily terminal demo" width="760">
 </p>
-
-*Demo GIF made with [gifos](https://github.com/x0rzavi/github-readme-terminal)
-— see [`tools/make_demo.py`](tools/make_demo.py) to regenerate it.*
 
 ```sh
 # Interactive REPL
