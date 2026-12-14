@@ -1,4 +1,4 @@
-//! RustBot core (Phase 3).
+//! SpiderLily core (Phase 3).
 //!
 //! Declarative rule-pack schema types (`serde` structs mirroring
 //! `schemas/rule_schema.json` field for field) plus the engine:

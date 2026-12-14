@@ -1,4 +1,4 @@
-//! The RustBot engine: startup compilation, the per-turn pipeline, and the
+//! The SpiderLily engine: startup compilation, the per-turn pipeline, and the
 //! calibrated arbiter.
 //!
 //! Pipeline per turn (`Engine::respond`):

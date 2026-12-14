@@ -1,11 +1,11 @@
-//! RustBot CLI.
+//! SpiderLily CLI.
 //!
 //! Interactive REPL (default):
-//!   `rustbot-cli --rules <pack.json> [-v] [--seed <u64>] [--threshold <f32>]`
+//!   `spiderlily --rules <pack.json> [-v] [--seed <u64>] [--threshold <f32>]`
 //!   Commands: `/reset` clears session memory, `/exit` quits.
 //!
 //! Batch evaluation:
-//!   `rustbot-cli --rules <pack.json> --eval <evals.jsonl>`
+//!   `spiderlily --rules <pack.json> --eval <evals.jsonl>`
 //!   Prints one JSON object with accuracy, false-positive rate, abstention
 //!   rate, p50/p99 `latency_us`, and the top failing cases. Exit code 0 on a
 //!   successful evaluation (inspect `accuracy` for pass/fail), 1 on
@@ -14,14 +14,14 @@
 use std::io::{BufRead, Write};
 use std::process::ExitCode;
 
-use rustbot_core::{Engine, SessionMemory};
+use spiderlily_core::{Engine, SessionMemory};
 use serde::{Deserialize, Serialize};
 
 const USAGE: &str = "\
 Usage:
-  rustbot-cli --rules <pack.json> [-v|--verbose] [--seed <u64>] [--threshold <f32>]
-  rustbot-cli --rules <pack.json> --eval <evals.jsonl>
-  rustbot-cli --rules <pack.json> --eval <evals.jsonl> --bench-qps [N]
+  spiderlily --rules <pack.json> [-v|--verbose] [--seed <u64>] [--threshold <f32>]
+  spiderlily --rules <pack.json> --eval <evals.jsonl>
+  spiderlily --rules <pack.json> --eval <evals.jsonl> --bench-qps [N]
 
 Options:
   --rules <pack.json>    Rule pack JSON (see schemas/rule_schema.json) [required]
@@ -268,7 +268,7 @@ fn percentile(sorted: &[u128], p: f64) -> u128 {
     sorted[rank.clamp(1, sorted.len()) - 1]
 }
 
-fn turn_passes(turn: &EvalTurn, resp: &rustbot_core::Response) -> bool {
+fn turn_passes(turn: &EvalTurn, resp: &spiderlily_core::Response) -> bool {
     if let Some(expected) = &turn.expect_rule {
         if resp.rule_id.as_deref() != Some(expected.as_str()) {
             return false;
@@ -510,7 +510,7 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustbot_core::Response;
+    use spiderlily_core::Response;
 
     fn resp(rule: Option<&str>, reply: Option<&str>, escalate: bool) -> Response {
         Response {

@@ -37,9 +37,9 @@
       "unresolved_statement": 3023
     },
     "limit": 1000,
-    "out": "/home/memecat/Documents/modelascode/rustbot/bench/pack-1000.json",
+    "out": "/home/memecat/Documents/modelascode/spiderlily/bench/pack-1000.json",
     "out_bytes": 1291824,
-    "evals_out": "/home/memecat/Documents/modelascode/rustbot/bench/evals-1000.jsonl",
+    "evals_out": "/home/memecat/Documents/modelascode/spiderlily/bench/evals-1000.jsonl",
     "in_domain_evals": 450,
     "ood_evals": 50,
     "elapsed_sec": 0.572
@@ -80,9 +80,9 @@
       "unresolved_statement": 32509
     },
     "limit": null,
-    "out": "/home/memecat/Documents/modelascode/rustbot/bench/pack-full.json",
+    "out": "/home/memecat/Documents/modelascode/spiderlily/bench/pack-full.json",
     "out_bytes": 5792930,
-    "evals_out": "/home/memecat/Documents/modelascode/rustbot/bench/bench_evals.jsonl",
+    "evals_out": "/home/memecat/Documents/modelascode/spiderlily/bench/bench_evals.jsonl",
     "in_domain_evals": 450,
     "ood_evals": 50,
     "elapsed_sec": 2.051

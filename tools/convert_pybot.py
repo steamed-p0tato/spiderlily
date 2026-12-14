@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert PyBot's knowledge base (`bot/knowledge/`) into a RustBot rule pack.
+"""Convert PyBot's knowledge base (`bot/knowledge/`) into a SpiderLily rule pack.
 
 Stdlib-only. The knowledge files are parsed with `ast` (never imported or
 executed): a small sequential evaluator walks each module's top-level
@@ -9,7 +9,7 @@ comprehensions/loops, and local helper calls well enough to recover the
 resolve statically is skipped and counted in the JSON summary printed to
 stdout (per-file problems go to stderr).
 
-Mapping (PyBot Entry -> RustBot rule, see schemas/rule_schema.json):
+Mapping (PyBot Entry -> SpiderLily rule, see schemas/rule_schema.json):
   Entry.id                     -> rule.id        (sanitized, deduplicated)
   file stem                    -> rule.domain
   first ANSWERS topic          -> rule.topic     (else stem topic alias)
@@ -21,7 +21,7 @@ Mapping (PyBot Entry -> RustBot rule, see schemas/rule_schema.json):
   Entry.bias                   -> confidence_weight = clamp(1 + 0.1*bias, 0.5, 2.0)
   (fixed)                      -> priority = 0
 
-Not representable in the current RustBot schema (counted in the summary's
+Not representable in the current SpiderLily schema (counted in the summary's
 `unsupported_features`, and dropped): `guard`, `shape`, `lead`,
 `outcomes`, `report`, `fault`, `explain`. (`avoid` and grouped AND-keys are
 preserved since Phase 3.6 via `triggers.avoid` / `triggers.all_of`.) This is

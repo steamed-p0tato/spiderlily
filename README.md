@@ -12,7 +12,7 @@ A fast, scalable, zero-LLM conversational rule engine in Rust.
 
 ```
 spiderlily/
-  Cargo.toml                    workspace (rustbot-core + rustbot-cli)
+  Cargo.toml                    workspace (spiderlily-core + spiderlily-cli)
   ARCHITECTURE.md               Phase 1: pybot extraction (approved)
   assets/
     logo.png                    project logo (README header)
@@ -24,21 +24,17 @@ spiderlily/
                                 slots, carried topic, no_repeat, fallback)
     evals.jsonl                 13 cases / 18 turns (single + multi-turn)
   crates/
-    rustbot-core/               engine: normalizer, matcher, SessionMemory,
+    spiderlily-core/            engine: normalizer, matcher, SessionMemory,
                                 calibrated arbiter (src/engine.rs,
                                 src/normalizer.rs, types in src/lib.rs)
-    rustbot-cli/                REPL + --eval batch metrics (src/main.rs)
+    spiderlily-cli/             REPL + --eval batch metrics (src/main.rs)
 ```
-
-> Note: the Rust crates keep their historic `rustbot-core` / `rustbot-cli`
-> names so existing `cargo run -p rustbot-cli` commands keep working.
-> The project brand is **SpiderLily**.
 
 ## Rule packs
 
 A pack is a JSON object `{"version": 1, "rules": [ ... ]}` validated by
 [`schemas/rule_schema.json`](schemas/rule_schema.json) and mirrored by the
-`serde` structs in `rustbot-core` (`RulePack`, `Rule`, `Triggers`,
+`serde` structs in `spiderlily-core` (`RulePack`, `Rule`, `Triggers`,
 `RequiredContext`, `SlotExtractor`, `MemoryWrite`). `Engine::from_pack`
 rejects duplicate ids, invalid regexes (triggers and slot extractors),
 empty `responses`, and out-of-range `priority`/`confidence_weight`, then
@@ -74,7 +70,7 @@ Engine semantics:
 
 ```sh
 # Interactive REPL
-cargo run -p rustbot-cli -- --rules examples/sample-pack.json [-v]
+cargo run -p spiderlily-cli -- --rules examples/sample-pack.json [-v]
 #   -v prints [rule_id=... confidence=... escalate=... latency_us=...]
 #   /reset clears session memory, /exit quits
 #   --seed <u64> makes response-template choice deterministic per turn history
@@ -83,7 +79,7 @@ cargo run -p rustbot-cli -- --rules examples/sample-pack.json [-v]
 # Batch evaluation (JSONL: single-turn {input,...} or multi-turn {turns:[...]},
 # session reset per case; expect_rule/expect_escalate/expect_reply/
 # expect_reply_contains per turn)
-cargo run -p rustbot-cli -- --rules examples/sample-pack.json --eval examples/evals.jsonl
+cargo run -p spiderlily-cli -- --rules examples/sample-pack.json --eval examples/evals.jsonl
 #   -> {"accuracy":..., "false_positive_rate":..., "abstention_rate":...,
 #       "p50_latency_us":..., "p99_latency_us":..., "top_failing_cases":[...], ...}
 ```

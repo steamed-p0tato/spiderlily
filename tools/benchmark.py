@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Release-scale benchmark: RustBot vs PyBot (Phase 3.5).
+"""Release-scale benchmark: SpiderLily vs PyBot (Phase 3.5).
 
-Builds rustbot-cli --release, converts a 1,000-rule slice and the full
+Builds spiderlily-cli --release, converts a 1,000-rule slice and the full
 PyBot knowledge base with tools/convert_pybot.py, then measures on this
 machine:
   * cold startup (load pack / import bot + answer 1 prompt),
   * peak RSS (via /usr/bin/time -v when present, else /proc/<pid> VmHWM
     polling — documented in the report),
-  * per-turn latency p50/p95/p99 (RustBot: release --eval `latency_us`;
+  * per-turn latency p50/p95/p99 (SpiderLily: release --eval `latency_us`;
     PyBot: timed turns in one warm piped process),
-  * RustBot --eval accuracy / false-positive / abstention rates on the
+  * SpiderLily --eval accuracy / false-positive / abstention rates on the
     generated bench evals.
 
 Writes bench/results.json (raw measurements) and BENCHMARK.md (summary
-table + bottleneck flags). This script does not modify rustbot-core.
+table + bottleneck flags). This script does not modify spiderlily-core.
 """
 
 import argparse
@@ -27,7 +27,7 @@ import threading
 import time
 from pathlib import Path
 
-RUSTBOT_ROOT = Path(__file__).resolve().parents[1]
+SPIDERLILY_ROOT = Path(__file__).resolve().parents[1]
 PYBOT_ROOT = Path(__file__).resolve().parents[2] / "pybot"
 GNU_TIME = Path("/usr/bin/time")
 
@@ -46,12 +46,12 @@ def percentile(sorted_values, p):
 
 
 def run_converter(limit, out_path, evals_path):
-    cmd = [sys.executable, str(RUSTBOT_ROOT / "tools" / "convert_pybot.py"),
+    cmd = [sys.executable, str(SPIDERLILY_ROOT / "tools" / "convert_pybot.py"),
            "--out", str(out_path), "--evals-out", str(evals_path)]
     if limit is not None:
         cmd += ["--limit", str(limit)]
     log(f"converting (limit={limit}) -> {out_path}")
-    done = subprocess.run(cmd, cwd=RUSTBOT_ROOT, capture_output=True, text=True)
+    done = subprocess.run(cmd, cwd=SPIDERLILY_ROOT, capture_output=True, text=True)
     if done.returncode != 0:
         raise RuntimeError(f"converter failed:\n{done.stderr[-2000:]}")
     return json.loads(done.stdout)
@@ -120,9 +120,9 @@ def measure_startup(label, argv, input_text, cwd, repeats):
 
 def rust_eval(binary, pack, evals):
     done = subprocess.run([str(binary), "--rules", str(pack), "--eval", str(evals)],
-                          capture_output=True, text=True, cwd=RUSTBOT_ROOT, timeout=600)
+                          capture_output=True, text=True, cwd=SPIDERLILY_ROOT, timeout=600)
     if done.returncode != 0:
-        raise RuntimeError(f"rustbot --eval failed:\n{done.stderr[-2000:]}")
+        raise RuntimeError(f"spiderlily --eval failed:\n{done.stderr[-2000:]}")
     return json.loads(done.stdout)
 
 
@@ -165,8 +165,8 @@ def fmt(v, digits=1):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--workdir", default=str(RUSTBOT_ROOT / "bench"))
-    parser.add_argument("--report", default=str(RUSTBOT_ROOT / "BENCHMARK.md"))
+    parser.add_argument("--workdir", default=str(SPIDERLILY_ROOT / "bench"))
+    parser.add_argument("--report", default=str(SPIDERLILY_ROOT / "BENCHMARK.md"))
     parser.add_argument("--startup-repeats", type=int, default=3)
     parser.add_argument("--pybot-turns", type=int, default=30)
     parser.add_argument("--skip-build", action="store_true")
@@ -179,12 +179,12 @@ def main():
         else "/proc/<pid>/status VmHWM polling (2 ms) — /usr/bin/time not present on this machine"
 
     if not args.skip_build:
-        log("building rustbot-cli --release ...")
+        log("building spiderlily-cli --release ...")
         t0 = time.time()
-        subprocess.run(["cargo", "build", "--release", "-p", "rustbot-cli"],
-                       cwd=RUSTBOT_ROOT, check=True, capture_output=True, text=True)
+        subprocess.run(["cargo", "build", "--release", "-p", "spiderlily-cli"],
+                       cwd=SPIDERLILY_ROOT, check=True, capture_output=True, text=True)
         log(f"release build took {time.time() - t0:.1f}s")
-    binary = RUSTBOT_ROOT / "target" / "release" / "rustbot-cli"
+    binary = SPIDERLILY_ROOT / "target" / "release" / "spiderlily"
     if not binary.exists():
         raise RuntimeError(f"release binary missing: {binary}")
 
@@ -200,12 +200,12 @@ def main():
     pybot_start = measure_startup(
         "pybot", [sys.executable, "-m", "pybot", "-p", "hello"], "", PYBOT_ROOT, args.startup_repeats)
     rust1k_start = measure_startup(
-        "rust-1k", [str(binary), "--rules", str(pack1k)], "hello\n", RUSTBOT_ROOT, args.startup_repeats)
+        "rust-1k", [str(binary), "--rules", str(pack1k)], "hello\n", SPIDERLILY_ROOT, args.startup_repeats)
     rust_full_start = measure_startup(
-        "rust-full", [str(binary), "--rules", str(pack_full)], "hello\n", RUSTBOT_ROOT, args.startup_repeats)
+        "rust-full", [str(binary), "--rules", str(pack_full)], "hello\n", SPIDERLILY_ROOT, args.startup_repeats)
 
-    # --- RustBot eval metrics + latencies (release) -------------------------
-    log("running rustbot --eval (1k and full) ...")
+    # --- SpiderLily eval metrics + latencies (release) -------------------------
+    log("running spiderlily --eval (1k and full) ...")
     eval1k = rust_eval(binary, pack1k, evals1k)
     eval_full = rust_eval(binary, pack_full, evals_full)
 
@@ -267,7 +267,7 @@ def main():
             "for every non-vocabulary token, and the linear per-rule keyword/regex iteration "
             "over every rule on every turn.")
     if not flags:
-        flags.append("- RustBot full-pack startup and p99 latency are both within the Phase 3.5 thresholds "
+        flags.append("- SpiderLily full-pack startup and p99 latency are both within the Phase 3.5 thresholds "
                      "(≤500 ms startup, ≤1000 µs p99) on this machine.")
 
     def lat_row(label):
@@ -276,17 +276,17 @@ def main():
                 f"| {eval1k.get('p50_latency_us')} µs | {eval_full.get('p50_latency_us')} µs |")
 
     lines = [
-        "# Phase 3.6 Benchmark — RustBot (release) vs PyBot",
+        "# Phase 3.6 Benchmark — SpiderLily (release) vs PyBot",
         "",
         f"Generated by `tools/benchmark.py` on {platform.node()} "
         f"({platform.platform()}); Python {sys.version.split()[0]}; "
         f"{subprocess.run(['rustc', '--version'], capture_output=True, text=True).stdout.strip()}.",
         f"RSS method: {rss_method}. Startup = median of {args.startup_repeats} cold runs "
         "(load pack / import `bot/` + answer one `hello` prompt). PyBot per-turn = "
-        f"warm piped process, first {args.pybot_turns} bench queries. RustBot per-turn = "
+        f"warm piped process, first {args.pybot_turns} bench queries. SpiderLily per-turn = "
         "release `--eval` internal `latency_us`. Raw data: `bench/results.json`.",
         "",
-        "| Metric | PyBot (`python -m pybot`) | RustBot 1k rules | RustBot full pack |",
+        "| Metric | PyBot (`python -m pybot`) | SpiderLily 1k rules | SpiderLily full pack |",
         "|---|---:|---:|---:|",
         f"| Rules / pack size | `bot/knowledge/` {results['counts']['pybot_knowledge_mb']:.1f} MB (Python source) | "
         f"{conv1k['rules_written']} rules, {results['counts']['rust_1k_pack_mb']:.2f} MB | "
@@ -313,7 +313,7 @@ def main():
         "",
         *flags,
         "",
-        "_Per instructions, `rustbot-core` was not refactored in this phase; "
+        "_Per instructions, `spiderlily-core` was not refactored in this phase; "
         "optimizations follow once the bottleneck above is approved._",
         "",
     ]

@@ -1,4 +1,4 @@
-# RustBot — Phase 1: Architecture Extraction from `huggingface/pybot`
+# SpiderLily — Phase 1: Architecture Extraction from `huggingface/pybot`
 
 Status: **Phase 1 only. No Rust code written. Awaiting approval before Phase 2.**
 
@@ -83,7 +83,7 @@ Details (`bot/runtime.py:82-116`, `pybot.py:59-71`):
    `-s` seeds `random` (the fallback composer picks stock lines partly at random).
 
 Cost profile (per README): seconds to import ~640k lines, ~1 s per reply — the opposite of
-RustBot's target. The runtime is a clean interface; the blow-up is all *inside* the modules.
+SpiderLily's target. The runtime is a clean interface; the blow-up is all *inside* the modules.
 
 ## 2. The arbiter (`bot/modules/arbiter.py`, 5,532 lines, 180 functions)
 
@@ -174,7 +174,7 @@ The arbiter imports ~15 compose/memory/knowledge readers, each in its own
 `try/except ImportError → None` (a missing reader simply disables its rule), and keeps a
 module-global `READ = {}` cache of readings ("so a turn costs one at most").
 
-**Takeaway for RustBot:** pybot has no calibrated confidence/margin/abstention to copy —
+**Takeaway for SpiderLily:** pybot has no calibrated confidence/margin/abstention to copy —
 that part (Phase 3 spec: coverage + priority + context + margin ⇒ `escalate`) is new
 design. What *is* reusable: priority bands, the `ANSWERS`→domain idea, `_fit`'s
 own-vs-carried topic distinction, `_match`'s 2/1/1 weighting, and `fit.py`'s
@@ -211,7 +211,7 @@ Small helper modules encode recurring questions as named readings, e.g. `memory/
 `memory/recall.py`, `memory/plan.py` (step position inside an answer, used by `steps`),
 `memory/quotes.py` (don't truncate inside an open quotation).
 
-**Takeaway for RustBot:** the *concepts* map 1:1 to a typed `SessionMemory`
+**Takeaway for SpiderLily:** the *concepts* map 1:1 to a typed `SessionMemory`
 (`turns`, `slots`/`user`, `facts_log`, `others`, `active_topic`, `pending_ask`,
 step index) — but pybot's key-soup should become a struct with an explicit slot enum.
 The copy-commit semantics (respond on a clone, commit only the winner's clone) is the
@@ -285,17 +285,17 @@ sentence against it, returning `True`/`False`/`None` (None = words cannot tell).
 `compose/fallback.py` (16,939 lines, priority −1000) is the always-answer safety net:
 pick a short stock reply fitted to the line's `kind`, never the one just used.
 
-**Takeaway for RustBot:** keep the *shape* of this layer — one `Normalizer` producing
+**Takeaway for SpiderLily:** keep the *shape* of this layer — one `Normalizer` producing
 `{clean, words, fixes}` + one `Understanding` struct (`kind/intent`, `topics_own`,
 `topic_carried`, `entities/numbers`, `subject`, `keywords`, `followup/ref`) — but only
 the core steps: lowercase, punctuation/token cleanup, contraction+slang map, clause
 focus, and *bounded* typo tolerance (1-edit, unambiguous-only, logged in `fixes`).
-The thousands of positional exception rules are pybot's scar tissue; RustBot should
+The thousands of positional exception rules are pybot's scar tissue; SpiderLily should
 encode equivalent wins as data (confusable/homophone table) or leave them to `escalate`.
 
-## 5. Summary: pybot pattern → RustBot mapping (for Phase 2/3 approval)
+## 5. Summary: pybot pattern → SpiderLily mapping (for Phase 2/3 approval)
 
-| pybot mechanism | RustBot counterpart (per handoff spec) |
+| pybot mechanism | SpiderLily counterpart (per handoff spec) |
 |---|---|
 | `runtime.turn` 3-phase (observe→respond-on-copies→choose→after) | `Engine::turn(&mut Session, &str) -> Response`; same copy/commit discipline, in-process |
 | Module `PRIORITY` bands + `ANSWERS` topics | `Rule { priority, domain }` in the JSON pack |
@@ -313,4 +313,4 @@ knowledge-card format were out of sampled scope; individual arbiter helper bodie
 the schema in Phase 2 is designed from the handoff spec, using the interfaces above.
 
 **Stopping here for approval, as instructed.** Next step on approval: Phase 2 —
-Cargo workspace (`rustbot-core` + `rustbot-cli`) and `schemas/rule_schema.json`.
+Cargo workspace (`spiderlily-core` + `spiderlily-cli`) and `schemas/rule_schema.json`.

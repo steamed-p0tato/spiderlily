@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:rustbot:rule-pack:1",
-  "title": "RustBot rule pack",
-  "description": "External declarative rule pack for rustbot-core (Phase 2 schema). Rules are data, hot-loadable at startup; the engine compiles triggers to aho-corasick + RegexSet (Phase 3). Phase 2 adjustments: (1) memory_writes are declarative and applied by the engine ONLY for the winning rule - losing candidates never mutate session memory, so no per-candidate SessionMemory clone is needed; (2) priority >= 9000 is the hard-override safety band (bypasses normal scoring, never outvoted by lower bands) while priority < 9000 goes through calibrated confidence + margin scoring and may abstain with escalate=true; (3) topic enables own-topic vs carried-topic weighting in the Arbiter, and no_repeat mirrors PyBot's anti-repetition pool.",
+  "$id": "urn:spiderlily:rule-pack:1",
+  "title": "SpiderLily rule pack",
+  "description": "External declarative rule pack for spiderlily-core (Phase 2 schema). Rules are data, hot-loadable at startup; the engine compiles triggers to aho-corasick + RegexSet (Phase 3). Phase 2 adjustments: (1) memory_writes are declarative and applied by the engine ONLY for the winning rule - losing candidates never mutate session memory, so no per-candidate SessionMemory clone is needed; (2) priority >= 9000 is the hard-override safety band (bypasses normal scoring, never outvoted by lower bands) while priority < 9000 goes through calibrated confidence + margin scoring and may abstain with escalate=true; (3) topic enables own-topic vs carried-topic weighting in the Arbiter, and no_repeat mirrors PyBot's anti-repetition pool.",
   "type": "object",
   "required": ["rules"],
   "additionalProperties": false,
