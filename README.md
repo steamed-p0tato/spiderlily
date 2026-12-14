@@ -6,7 +6,8 @@
 
 A fast, scalable, zero-LLM conversational rule engine in Rust.
 
-**Status: Phase 3 complete.** Engine + CLI implemented and verified.
+**Status: v0.1.1** — deterministic engine, Claude-style TUI (`lily`), and
+single-command installers for Linux, macOS, and Windows.
 
 ## Install
 
@@ -121,6 +122,6 @@ cargo run -p spiderlily-cli -- --rules examples/sample-pack.json --eval examples
 ## Build / test
 
 ```sh
-cargo test --workspace     # 73 tests: core (matching/scoring) + CLI/TUI
+cargo test --workspace     # 83 tests: core (matching/scoring) + CLI/TUI
 cargo clippy --workspace
 ```
