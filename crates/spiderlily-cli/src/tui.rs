@@ -23,7 +23,7 @@ use ratatui::{
 use spiderlily_core::{Engine, Response, RulePack, SAFETY_PRIORITY_MIN, SessionMemory};
 
 /// Product splash, embedded so zero-arg `lily` works anywhere.
-const LOGO_BYTES: &[u8] = include_bytes!("../../../assets/asciilily.png");
+const LOGO_BYTES: &[u8] = include_bytes!("../../../assets/logo.png");
 
 /// Crimson spider-lily accent (`#E63946`).
 pub const CRIMSON: Color = Color::Rgb(230, 57, 70);
@@ -74,6 +74,18 @@ pub fn parse_slash(input: &str) -> Option<Slash> {
     Some(slash)
 }
 
+/// Gamma lift applied after downscaling so thin dim strokes stay vivid
+/// (pure averaging washes 16x-reduced line art out to gray).
+fn gamma_lift(img: &mut image::RgbImage) {
+    let lut: [u8; 256] =
+        std::array::from_fn(|c| ((c as f32 / 255.0).powf(0.55) * 255.0).round() as u8);
+    for p in img.pixels_mut() {
+        p[0] = lut[p[0] as usize];
+        p[1] = lut[p[1] as usize];
+        p[2] = lut[p[2] as usize];
+    }
+}
+
 /// Render an RGB image as half-block (`▀`) lines, `cols` cells wide.
 /// Each cell pairs two image rows (fg = top pixel, bg = bottom pixel).
 pub fn halfblocks(img: &image::RgbImage, cols: u32) -> Vec<Line<'static>> {
@@ -85,7 +97,9 @@ pub fn halfblocks(img: &image::RgbImage, cols: u32) -> Vec<Line<'static>> {
     let scale = cols as f32 / w;
     let px_h = ((h * scale) as u32).max(2) & !1;
     let px_w = cols;
-    let small = image::imageops::resize(img, px_w, px_h, image::imageops::FilterType::Triangle);
+    let mut small =
+        image::imageops::resize(img, px_w, px_h, image::imageops::FilterType::Triangle);
+    gamma_lift(&mut small);
     let mut out = Vec::new();
     for y in (0..px_h).step_by(2) {
         let mut spans = Vec::new();
@@ -1078,6 +1092,18 @@ mod tests {
         assert!(text.contains("domain-support"), "label recognizable at 80: {text}");
         assert!(text.contains("(50 rules)"), "rule count kept at 80: {text}");
         assert!(!text.contains("(built-in)"), "qualifier dropped at 80: {text}");
+    }
+
+    #[test]
+    fn gamma_lift_keeps_black_black_and_brightens_dim_reds() {
+        use image::RgbImage;
+        let mut img = RgbImage::from_pixel(2, 1, image::Rgb([0, 0, 0]));
+        img.put_pixel(1, 0, image::Rgb([25, 5, 8]));
+        gamma_lift(&mut img);
+        assert_eq!(img.get_pixel(0, 0), &image::Rgb([0, 0, 0]));
+        let p = img.get_pixel(1, 0);
+        assert!(p[0] > 60 && p[0] < 90, "dim red lifted, got {p:?}");
+        assert!(p[1] > 5 && p[1] < p[2], "order preserved, lifted above input");
     }
 
     #[test]
