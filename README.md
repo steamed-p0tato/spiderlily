@@ -15,7 +15,7 @@ spiderlily/
   Cargo.toml                    workspace (spiderlily-core + spiderlily-cli)
   ARCHITECTURE.md               Phase 1: pybot extraction (approved)
   assets/
-    logo.png                    project logo (README header + TUI splash)
+    logo.png                    project logo (README header)
     demo.gif                    terminal demo (Usage section)
   schemas/
     rule_schema.json            JSON Schema (draft 2020-12) for rule packs
