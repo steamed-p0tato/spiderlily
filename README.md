@@ -10,16 +10,22 @@ A fast, scalable, zero-LLM conversational rule engine in Rust.
 
 ## Install
 
-One line, Linux (x86_64/aarch64) or macOS — installs `lily` to `~/.local/bin`:
+One line — installs `lily` (Linux/macOS to `~/.local/bin`, Windows to `%LOCALAPPDATA%\spiderlily\bin`):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/steamed-p0tato/spiderlily/main/install.sh | sh
 lily
 ```
 
-If `~/.local/bin` isn't on your `PATH`, add `export PATH="$HOME/.local/bin:$PATH"`
-to your shell config, then run `lily` anywhere. Prefer building from source?
-See [Usage](#usage) below (`cargo run -p spiderlily-cli --bin lily`).
+```powershell
+irm https://raw.githubusercontent.com/steamed-p0tato/spiderlily/main/install.ps1 | iex
+```
+
+If the install dir isn't on your `PATH` yet (`~/.local/bin` on Unix,
+`%LOCALAPPDATA%\spiderlily\bin` on Windows — the installer tells you and, on
+Windows, updates it for you), add it and restart your terminal, then run
+`lily` anywhere. Prefer building from source? See [Usage](#usage) below
+(`cargo run -p spiderlily-cli --bin lily`).
 
 ## Layout
 

@@ -27,6 +27,8 @@ jobs:
             os: macos-14
           - target: aarch64-apple-darwin
             os: macos-14
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -51,10 +53,15 @@ jobs:
         run: cargo zigbuild --release --bin lily --target ${{ matrix.target }}
 
       - name: build lily (macOS)
-        if: "!endsWith(matrix.target, 'unknown-linux-musl')"
+        if: contains(matrix.target, 'apple-darwin')
         run: cargo build --release --bin lily --target ${{ matrix.target }}
 
-      - name: package tarball
+      - name: build lily.exe (Windows)
+        if: endsWith(matrix.target, 'pc-windows-msvc')
+        run: cargo build --release --bin lily --target ${{ matrix.target }}
+
+      - name: package tarball (unix)
+        if: "!endsWith(matrix.target, 'pc-windows-msvc')"
         shell: bash
         run: |
           STAGE="dist/lily-${{ matrix.target }}"
@@ -64,13 +71,27 @@ jobs:
           tar -czf "lily-${{ matrix.target }}.tar.gz" -C dist "lily-${{ matrix.target }}"
           sha256sum "lily-${{ matrix.target }}.tar.gz" > "lily-${{ matrix.target }}.sha256"
 
+      - name: package zip (windows)
+        if: endsWith(matrix.target, 'pc-windows-msvc')
+        shell: pwsh
+        run: |
+          $Asset = "spiderlily-${{ github.ref_name }}-${{ matrix.target }}.zip"
+          $Stage = "dist/lily-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path $Stage | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/lily.exe" "$Stage/lily.exe"
+          Copy-Item README.md, LICENSE $Stage/
+          Compress-Archive -Path "$Stage/*" -DestinationPath $Asset -Force
+          $Hash = (Get-FileHash $Asset -Algorithm SHA256).Hash.ToLower()
+          "$Hash  $Asset" | Out-File -Encoding ascii "$Asset.sha256"
+
       - name: upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: lily-${{ matrix.target }}
           path: |
             lily-${{ matrix.target }}.tar.gz
-            lily-${{ matrix.target }}.sha256
+            spiderlily-*.zip
+            *.sha256
           if-no-files-found: error
 
   release:
@@ -88,8 +109,8 @@ jobs:
         shell: bash
         run: |
           cd dist
-          cat lily-*.sha256 > checksums.txt
-          rm lily-*.sha256
+          cat *.sha256 > checksums.txt
+          rm *.sha256
           ls -lh
 
       - name: publish GitHub release
@@ -97,5 +118,6 @@ jobs:
         with:
           files: |
             dist/lily-*.tar.gz
+            dist/spiderlily-*.zip
             dist/checksums.txt
           generate_release_notes: true
