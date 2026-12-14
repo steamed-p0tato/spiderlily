@@ -1,0 +1,317 @@
+{
+  "environment": {
+    "platform": "Linux-7.3.5-2-cachyos-x86_64-with-glibc2.44",
+    "python": "3.14.10",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "rss_method": "/proc/<pid>/status VmHWM polling (2 ms) \u2014 /usr/bin/time not present on this machine"
+  },
+  "converter_1k": {
+    "knowledge_dir": "/home/memecat/Documents/modelascode/pybot/bot/knowledge",
+    "files_seen": 50,
+    "files_parsed": 50,
+    "entries_found": 1242,
+    "rules_written": 1000,
+    "skipped": 21,
+    "skip_reasons": {
+      "empty_reply": 21
+    },
+    "dedup_adjusted": 0,
+    "unsupported_features": {
+      "explain": 6,
+      "guard": 15,
+      "outcomes": 1,
+      "report": 3
+    },
+    "evaluator": {
+      "ambiguous_if": 1256,
+      "evaluator_error_statement": 33,
+      "files_with_entries": 32,
+      "malformed_entry:unresolved_args": 555,
+      "unhandled_statement:Continue": 322,
+      "unhandled_statement:Delete": 2,
+      "unresolved_entry_kwarg:ask": 5,
+      "unresolved_entry_kwarg:avoid": 26,
+      "unresolved_entry_kwarg:guard": 157,
+      "unresolved_entry_kwarg:lead": 1,
+      "unresolved_entry_kwarg:shape": 4,
+      "unresolved_statement": 3023
+    },
+    "limit": 1000,
+    "out": "/home/memecat/Documents/modelascode/rustbot/bench/pack-1000.json",
+    "out_bytes": 1291824,
+    "evals_out": "/home/memecat/Documents/modelascode/rustbot/bench/evals-1000.jsonl",
+    "in_domain_evals": 450,
+    "ood_evals": 50,
+    "elapsed_sec": 0.572
+  },
+  "converter_full": {
+    "knowledge_dir": "/home/memecat/Documents/modelascode/pybot/bot/knowledge",
+    "files_seen": 159,
+    "files_parsed": 159,
+    "entries_found": 5021,
+    "rules_written": 4880,
+    "skipped": 141,
+    "skip_reasons": {
+      "bad_id": 25,
+      "empty_reply": 116
+    },
+    "dedup_adjusted": 0,
+    "unsupported_features": {
+      "explain": 35,
+      "guard": 66,
+      "lead": 1,
+      "outcomes": 3,
+      "report": 34,
+      "shape": 3
+    },
+    "evaluator": {
+      "ambiguous_if": 15231,
+      "evaluator_error_statement": 33,
+      "files_with_entries": 109,
+      "malformed_entry:unresolved_args": 1420,
+      "unhandled_statement:Continue": 12662,
+      "unhandled_statement:Delete": 6,
+      "unresolved_entry_kwarg:ask": 26,
+      "unresolved_entry_kwarg:avoid": 93,
+      "unresolved_entry_kwarg:bias": 21,
+      "unresolved_entry_kwarg:guard": 465,
+      "unresolved_entry_kwarg:lead": 4,
+      "unresolved_entry_kwarg:shape": 8,
+      "unresolved_statement": 32509
+    },
+    "limit": null,
+    "out": "/home/memecat/Documents/modelascode/rustbot/bench/pack-full.json",
+    "out_bytes": 5792930,
+    "evals_out": "/home/memecat/Documents/modelascode/rustbot/bench/bench_evals.jsonl",
+    "in_domain_evals": 450,
+    "ood_evals": 50,
+    "elapsed_sec": 2.051
+  },
+  "startup": {
+    "pybot": {
+      "median_ms": 3164.70893798396,
+      "max_ms": 3205.00196798821,
+      "median_rss_mb": 163.1640625,
+      "max_rss_mb": 163.26953125,
+      "runs": [
+        {
+          "ms": 3149.197329999879,
+          "rss_mb": 163.1640625,
+          "returncode": 0
+        },
+        {
+          "ms": 3164.70893798396,
+          "rss_mb": 162.94921875,
+          "returncode": 0
+        },
+        {
+          "ms": 3205.00196798821,
+          "rss_mb": 163.26953125,
+          "returncode": 0
+        }
+      ],
+      "returncodes": [
+        0,
+        0,
+        0
+      ]
+    },
+    "rust_1k": {
+      "median_ms": 52.55974599276669,
+      "max_ms": 52.65690400847234,
+      "median_rss_mb": 19.7109375,
+      "max_rss_mb": 19.7890625,
+      "runs": [
+        {
+          "ms": 52.65690400847234,
+          "rss_mb": 19.7109375,
+          "returncode": 0
+        },
+        {
+          "ms": 52.55974599276669,
+          "rss_mb": 19.7890625,
+          "returncode": 0
+        },
+        {
+          "ms": 52.44645001948811,
+          "rss_mb": 19.6953125,
+          "returncode": 0
+        }
+      ],
+      "returncodes": [
+        0,
+        0,
+        0
+      ]
+    },
+    "rust_full": {
+      "median_ms": 200.3674480074551,
+      "max_ms": 201.05124299880117,
+      "median_rss_mb": 55.1328125,
+      "max_rss_mb": 55.20703125,
+      "runs": [
+        {
+          "ms": 201.05124299880117,
+          "rss_mb": 55.20703125,
+          "returncode": 0
+        },
+        {
+          "ms": 200.3674480074551,
+          "rss_mb": 55.1328125,
+          "returncode": 0
+        },
+        {
+          "ms": 198.60690302448347,
+          "rss_mb": 55.125,
+          "returncode": 0
+        }
+      ],
+      "returncodes": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "rust_eval_1k": {
+    "accuracy": 0.364,
+    "false_positive_rate": 0.0,
+    "abstention_rate": 0.1,
+    "p50_latency_us": 6,
+    "p95_latency_us": 34,
+    "p99_latency_us": 52,
+    "top_failing_cases": [
+      {
+        "id": "conv-0001-cake-make",
+        "turn_index": 0,
+        "input": "from scratch",
+        "expect_rule": "cake-make",
+        "actual_rule_id": "wall-mark",
+        "actual_escalate": false,
+        "expect_reply_contains": "Weigh 4 eggs in their shells and use the same we",
+        "actual_reply": "A pencil rubber takes most scuffs off a matt emulsion, and a damp sponge with a drop of washing-up liquid takes the rest - rub gently, because the paint comes off with the mark if you scrub hard. For ink or a stubborn scuff a melamine sponge works, but try it low down first: it is a fine abrasive and it dulls sheen and eggshell."
+      },
+      {
+        "id": "conv-0002-text-first",
+        "turn_index": 0,
+        "input": "make the first move",
+        "expect_rule": "text-first",
+        "actual_rule_id": "babyfood-a-spoon",
+        "actual_escalate": false,
+        "expect_reply_contains": "Yes, once, and make it easy to answer: something",
+        "actual_reply": "From the very first meals, at six months: put a loaded spoon in their hand and let them get it to their mouth, however badly, while you load another. They will grip it in a fist at first and get more on the floor than in, and that is the learning, not a failure. Until they have the pincer grip, around eight or nine months, the spoon works best with thick things - porridge, mash, yoghurt - and finger food does the rest. Let them decide when the meal is over, and never shovel a spoon in while they are crying, because that is how a baby learns to dread the highchair. A children's fork with rounded prongs is fine too from around nine months, and it does the one job a spoon cannot - stabbing the piece they have decided they want."
+      },
+      {
+        "id": "conv-0003-hair-colour-teen",
+        "turn_index": 0,
+        "input": "unnatural colour",
+        "expect_rule": "hair-colour-teen",
+        "actual_rule_id": "hair-colour-damaged",
+        "actual_escalate": false,
+        "expect_reply_contains": "Let them start with a semi-permanent or a wash-o",
+        "actual_reply": "Stop lightening it now: hair that feels like chewing gum has lost its protein and cannot be repaired, only managed until it grows out. A protein or bond-building mask once a week, a leave-in conditioner, no heat and no tight bands, and an inch off the ends if they are snapping. Wait four to six weeks before any more colour, and get a salon to do a strand test before the next lift."
+      },
+      {
+        "id": "conv-0006-powder-in-place-of-soda",
+        "turn_index": 0,
+        "input": "bicarbonate of soda",
+        "expect_rule": "powder-in-place-of-soda",
+        "actual_rule_id": "bicarbonate-is-baking-soda",
+        "actual_escalate": false,
+        "expect_reply_contains": "Use about three teaspoons of baking powder for e",
+        "actual_reply": "Yes - baking soda and bicarbonate of soda are the same thing under two names: the American name and the British one. Baking powder is the different one, because it has an acid and a starch mixed in with the bicarbonate, so it fizzes on its own and the soda needs an acid such as buttermilk, yoghurt or lemon to do anything."
+      },
+      {
+        "id": "conv-0007-topping-on-couscous",
+        "turn_index": 0,
+        "input": "what can i put",
+        "expect_rule": "topping-on-couscous",
+        "actual_rule_id": "dentist-complaint",
+        "actual_escalate": false,
+        "expect_reply_contains": "Couscous takes a dressing better than it takes a",
+        "actual_reply": "Complain to the practice manager first, in writing, and ask for the treatment plan, the notes and an itemised invoice. NHS treatment goes on to the NHS complaints team at your local integrated care board; private treatment goes free to the Dental Complaints Service, which can refund fees within 12 months. Work you did not agree to is not owed, so say so in the same letter, and photograph the tooth before anyone touches it."
+      }
+    ],
+    "total_cases": 500,
+    "total_turns": 500,
+    "passed_cases": 182,
+    "passed_turns": 182
+  },
+  "rust_eval_full": {
+    "accuracy": 0.28,
+    "false_positive_rate": 0.0,
+    "abstention_rate": 0.1,
+    "p50_latency_us": 20,
+    "p95_latency_us": 311,
+    "p99_latency_us": 352,
+    "top_failing_cases": [
+      {
+        "id": "conv-0001-kids-rainy-day",
+        "turn_index": 0,
+        "input": "do with the children",
+        "expect_rule": "kids-rainy-day",
+        "actual_rule_id": "water-leak",
+        "actual_escalate": false,
+        "expect_reply_contains": "__lambda__",
+        "actual_reply": "Turn the stopcock off first, then ring the water company: it is responsible for the pipe up to the boundary stop valve, and most companies give a one-off leakage allowance that writes off the extra water when the leak was hidden, so ask for it by name. A plumber finds and fixes the pipe on your side, and keep the receipt and the photos of the meter."
+      },
+      {
+        "id": "conv-0002-erosion-what",
+        "turn_index": 0,
+        "input": "tell me about",
+        "expect_rule": "erosion-what",
+        "actual_rule_id": "hospice",
+        "actual_escalate": false,
+        "expect_reply_contains": "Erosion is the wearing away and moving of rock, ",
+        "actual_reply": "A hospice is for controlling pain and symptoms and for supporting the person doing the caring - it is not a place people are sent only to die. Most of what they do is day services, help at home and short stays, and people are usually referred months before the end, which is the whole point: it is easier to sort pain out early than in a crisis. The care is free (charity and NHS funded) and needs a referral from the GP, district nurse or hospital team, so ask for one; you can also ring the hospice and ask what they have, because they answer that question all day."
+      },
+      {
+        "id": "conv-0003-water-habit",
+        "turn_index": 0,
+        "input": "not drinking enough",
+        "expect_rule": "water-habit",
+        "actual_rule_id": "babyfood-refusing-a-cup",
+        "actual_escalate": false,
+        "expect_reply_contains": "Fill a bottle in the morning and keep it where y",
+        "actual_reply": "Keep offering it and don't make it a fight: a little water in an open cup at every meal, your own cup in your hand at the same time, and no bottle as a fallback in between. Free-flow beakers and straw cups are worth trying, because a valve bottle teaches a different suck. Milk is still the main drink until a year, so a baby who takes only a few sips from a cup is not going short - the cup is practice, and most get there between nine months and a year."
+      },
+      {
+        "id": "conv-0004-nails-polish",
+        "turn_index": 0,
+        "input": "make them last",
+        "expect_rule": "nails-polish",
+        "actual_rule_id": "scrambled-eggs-in-the-microwave",
+        "actual_escalate": false,
+        "expect_reply_contains": "Two thin coats beat one thick one, and a base co",
+        "actual_reply": "Beat two or three eggs with a pinch of salt and a splash of milk in a mug or a small bowl, add a small knob of butter, and cook on full power in 30-second bursts, stirring properly between each one. Two eggs take about 90 seconds to two minutes in total, and they should come out still slightly wet - they carry on setting as you stir, and a microwave takes them from soft to rubbery in twenty seconds. Salt again at the end, not before. A whole egg in its shell is the one thing to keep out: it bursts, so if you want a fried egg on a plate, break it and prick the yolk first."
+      },
+      {
+        "id": "conv-0005-pit-stop",
+        "turn_index": 0,
+        "input": "pit stops",
+        "expect_rule": "pit-stop",
+        "actual_rule_id": "pan-boil-over",
+        "actual_escalate": false,
+        "expect_reply_contains": "A pit stop is the stop for fresh tyres: the crew",
+        "actual_reply": "Turn the heat down so it is a steady simmer rather than a rolling boil, and leave the lid half on. A wooden spoon laid across the top of the pan breaks the bubbles before they reach the rim, and a splash of oil or a knob of butter in starchy water (pasta, rice) stops the foam building. Fill the pan no more than two thirds and stir once at the start. Milk and tomato sauces catch on the base and then spatter, so stir them and keep them low."
+      }
+    ],
+    "total_cases": 500,
+    "total_turns": 500,
+    "passed_cases": 140,
+    "passed_turns": 140
+  },
+  "pybot_turn_latency_us": {
+    "n": 30,
+    "p50": 326983.6309773382,
+    "p95": 1404667.7609730978,
+    "p99": 2054033.2869859412
+  },
+  "counts": {
+    "rust_1k_rules": 1000,
+    "rust_full_rules": 4880,
+    "rust_1k_pack_mb": 1.291824,
+    "rust_full_pack_mb": 5.79293,
+    "pybot_knowledge_mb": 22.612439
+  }
+}

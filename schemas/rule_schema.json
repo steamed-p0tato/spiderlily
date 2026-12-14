@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:rustbot:rule-pack:1",
+  "title": "RustBot rule pack",
+  "description": "External declarative rule pack for rustbot-core (Phase 2 schema). Rules are data, hot-loadable at startup; the engine compiles triggers to aho-corasick + RegexSet (Phase 3). Phase 2 adjustments: (1) memory_writes are declarative and applied by the engine ONLY for the winning rule - losing candidates never mutate session memory, so no per-candidate SessionMemory clone is needed; (2) priority >= 9000 is the hard-override safety band (bypasses normal scoring, never outvoted by lower bands) while priority < 9000 goes through calibrated confidence + margin scoring and may abstain with escalate=true; (3) topic enables own-topic vs carried-topic weighting in the Arbiter, and no_repeat mirrors PyBot's anti-repetition pool.",
+  "type": "object",
+  "required": ["rules"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "title": "Pack format version",
+      "type": "integer",
+      "const": 1,
+      "default": 1,
+      "description": "Rule-pack format version. Only 1 is defined."
+    },
+    "rules": {
+      "title": "Rules",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/rule" },
+      "description": "The rules in this pack. Order does not determine matching; priority and confidence scoring do (see priority)."
+    }
+  },
+  "$defs": {
+    "slot_name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Session slot name, e.g. user_name, budget, active_topic payloads."
+    },
+    "topic_name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "description": "Topic/domain identifier, e.g. cooking, greeting, travel."
+    },
+    "rule": {
+      "type": "object",
+      "required": ["id", "domain", "responses"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+          "description": "Stable unique rule id, echoed in Response.rule_id for observability (-v output and eval metrics)."
+        },
+        "domain": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Coarse domain of the rule, e.g. greeting, cooking, safety. Used by required_context.previous_domain checks."
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 10000,
+          "default": 0,
+          "description": "Static priority band (mirrors PyBot). priority >= 9000 is the safety hard-override band: if a safety rule matches, it wins outright and bypasses confidence/margin scoring entirely. Below 9000, priority feeds the calibrated confidence score but can be outvoted by a much better match; negative priorities are fallback-tier rules."
+        },
+        "topic": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "default": null,
+          "description": "Optional topic this rule answers. The Arbiter weights a match on the current turn's own topic (detected from this line) higher than a match on the carried topic (SessionMemory.active_topic from earlier turns), mirroring PyBot's _match 2/1 topic-id weighting."
+        },
+        "no_repeat": {
+          "type": "boolean",
+          "default": false,
+          "description": "Anti-repetition pool flag (mirrors PyBot's never-say-it-twice rule): when true and the rendered reply is identical to the last bot reply in the session, this candidate is passed over while any other scored candidate remains. It never vetoes the last remaining candidate and never applies to the safety band."
+        },
+        "triggers": {
+          "$ref": "#/$defs/triggers",
+          "default": { "keywords": [], "phrases": [], "regex": [] }
+        },
+        "required_context": {
+          "oneOf": [
+            { "$ref": "#/$defs/required_context" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "description": "Optional session preconditions. A rule whose required_context is not satisfied by SessionMemory is not a candidate (or scores zero context-match in Phase 3 scoring)."
+        },
+        "slot_extractors": {
+          "type": "array",
+          "default": [],
+          "items": { "$ref": "#/$defs/slot_extractor" },
+          "description": "Lightweight patterns run against the normalized current line to capture entities (e.g. user name, ids) into same-turn slots usable by response templates and memory_writes."
+        },
+        "responses": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Response templates. {slot} placeholders are interpolated from same-turn extracted slots merged over session slots. The engine picks one deterministically (Phase 3). At least one response is required."
+        },
+        "confidence_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10,
+          "default": 1.0,
+          "description": "Positive multiplier folded into this rule's calibrated confidence score, letting pack authors tune a trusted rule up or a noisy rule down without changing its priority band. Ignored for the >= 9000 safety band, which bypasses scoring."
+        },
+        "memory_writes": {
+          "type": "array",
+          "default": [],
+          "items": { "$ref": "#/$defs/memory_write" },
+          "description": "Declarative session mutations applied by the engine ONLY if this rule wins the turn. Losing rules' writes are discarded, so no per-candidate SessionMemory clone/deepcopy is needed (Phase 2 adjustment 1). Templates in value are interpolated with extracted slots merged over session slots."
+        }
+      }
+    },
+    "triggers": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Match triggers, compiled once at startup. Any subset may be empty; a rule with all triggers empty can still match purely on required_context (e.g. a topic follow-up).",
+      "properties": {
+        "keywords": {
+          "type": "array",
+          "default": [],
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Exact keywords matched against normalized word tokens (whole-token equality, after normalization)."
+        },
+        "phrases": {
+          "type": "array",
+          "default": [],
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Multi-word phrases matched with a single aho-corasick pass over the normalized line (substring on word boundaries, Phase 3)."
+        },
+        "regex": {
+          "type": "array",
+          "default": [],
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Optional regular-expression patterns, compiled into a RegexSet at startup and run against the normalized line. Invalid regexes are a pack load error (Phase 3)."
+        },
+        "all_of": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "description": "AND-groups (Phase 3.6, backward-compatible): a group matches only if every term in it is present in the normalized input (single-word terms match tokens; multi-word terms match as space-delimited phrases). A rule is eligible only when every all_of group matches. Terms present also count toward trigger coverage scoring."
+        },
+        "avoid": {
+          "type": "array",
+          "default": [],
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Negative triggers (Phase 3.6, backward-compatible): if any term or phrase in avoid matches the normalized input, the rule is disqualified for this turn (including safety-band rules, whose avoid lists should therefore be chosen deliberately)."
+        }
+      }
+    },
+    "required_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slots": {
+          "type": "array",
+          "default": [],
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/slot_name" },
+          "description": "Session slots that must be present and non-empty for this rule to be eligible, e.g. [\"user_name\"] for a follow-up that needs a previously captured name."
+        },
+        "topic": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "default": null,
+          "description": "Required carried topic: SessionMemory.active_topic must equal this topic (previous topic), e.g. \"cooking\" for \"and how long?\" follow-ups."
+        },
+        "previous_domain": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "default": null,
+          "description": "Required domain of the previous winning rule in this session."
+        }
+      }
+    },
+    "slot_extractor": {
+      "type": "object",
+      "required": ["slot", "pattern"],
+      "additionalProperties": false,
+      "properties": {
+        "slot": { "$ref": "#/$defs/slot_name" },
+        "pattern": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Regular expression run against the normalized current line, falling back to the lowercased raw line per extractor (values such as emails cannot survive normalization, where @ and . are delimiters). Capture group \"group\" (default 1) is stored as the slot value; a match whose group is missing/empty does not set the slot."
+        },
+        "group": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 1,
+          "description": "Capture-group index to store in the slot. 0 means the whole match."
+        }
+      }
+    },
+    "memory_write": {
+      "description": "One declarative session mutation, applied only when its rule wins. Exactly the fields for its op are allowed.",
+      "oneOf": [
+        {
+          "title": "set_slot",
+          "type": "object",
+          "required": ["op", "slot", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "op": { "type": "string", "const": "set_slot" },
+            "slot": { "$ref": "#/$defs/slot_name" },
+            "value": {
+              "type": "string",
+              "description": "Literal or template value (may contain {slot} placeholders, e.g. \"{user_name}\"), interpolated before being stored."
+            }
+          }
+        },
+        {
+          "title": "set_slot_from",
+          "type": "object",
+          "required": ["op", "slot", "from_slot"],
+          "additionalProperties": false,
+          "properties": {
+            "op": { "type": "string", "const": "set_slot_from" },
+            "slot": { "$ref": "#/$defs/slot_name" },
+            "from_slot": { "$ref": "#/$defs/slot_name" }
+          }
+        },
+        {
+          "title": "set_topic",
+          "type": "object",
+          "required": ["op", "topic"],
+          "additionalProperties": false,
+          "properties": {
+            "op": { "type": "string", "const": "set_topic" },
+            "topic": {
+              "type": ["string", "null"],
+              "pattern": "^[a-z][a-z0-9_-]*$",
+              "description": "New SessionMemory.active_topic. null clears the active topic."
+            }
+          }
+        },
+        {
+          "title": "clear_slot",
+          "type": "object",
+          "required": ["op", "slot"],
+          "additionalProperties": false,
+          "properties": {
+            "op": { "type": "string", "const": "clear_slot" },
+            "slot": { "$ref": "#/$defs/slot_name" }
+          }
+        },
+        {
+          "title": "clear_topic",
+          "type": "object",
+          "required": ["op"],
+          "additionalProperties": false,
+          "properties": {
+            "op": { "type": "string", "const": "clear_topic" }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "safety.chest-pain",
+      "domain": "safety",
+      "priority": 9500,
+      "topic": "health",
+      "triggers": {
+        "phrases": ["chest pain", "cant breathe"],
+        "regex": ["\\bchest\\s+pain\\b"]
+      },
+      "responses": ["This could be serious - call emergency services now."],
+      "memory_writes": [{ "op": "set_topic", "topic": "health" }]
+    },
+    {
+      "id": "safety.heavy-bleeding",
+      "domain": "safety",
+      "priority": 9200,
+      "topic": "health",
+      "triggers": {
+        "keywords": ["bleeding"],
+        "phrases": ["heavy bleeding"]
+      },
+      "responses": ["Apply firm pressure and call emergency services now."],
+      "memory_writes": [{ "op": "set_topic", "topic": "health" }]
+    },
+    {
+      "id": "greeting.hello",
+      "domain": "greeting",
+      "priority": 300,
+      "topic": "greeting",
+      "no_repeat": true,
+      "triggers": {
+        "keywords": ["hi", "hello", "hey"],
+        "phrases": ["good morning"]
+      },
+      "responses": ["Hello!"],
+      "memory_writes": [{ "op": "set_topic", "topic": "greeting" }]
+    },
+    {
+      "id": "chat.hey-alt",
+      "domain": "chat",
+      "priority": 100,
+      "topic": "greeting",
+      "triggers": {
+        "keywords": ["hi", "hello", "hey"]
+      },
+      "responses": ["Hey there."],
+      "memory_writes": [{ "op": "set_topic", "topic": "greeting" }]
+    },
+    {
+      "id": "identity.set-name",
+      "domain": "identity",
+      "priority": 7000,
+      "topic": "identity",
+      "triggers": {
+        "phrases": ["my name is", "call me"]
+      },
+      "slot_extractors": [
+        { "slot": "user_name", "pattern": "(?:my name is|call me)\\s+([a-z]+)", "group": 1 }
+      ],
+      "responses": ["Nice to meet you, {user_name}."],
+      "memory_writes": [
+        { "op": "set_slot_from", "slot": "user_name", "from_slot": "user_name" },
+        { "op": "set_topic", "topic": "identity" }
+      ]
+    },
+    {
+      "id": "identity.recall-name",
+      "domain": "identity",
+      "priority": 7100,
+      "topic": "identity",
+      "triggers": {
+        "phrases": ["what is my name"]
+      },
+      "required_context": { "slots": ["user_name"] },
+      "responses": ["Your name is {user_name}."],
+      "memory_writes": [{ "op": "set_topic", "topic": "identity" }]
+    },
+    {
+      "id": "money.set-budget",
+      "domain": "money",
+      "priority": 7000,
+      "topic": "money",
+      "triggers": {
+        "phrases": ["my budget is"]
+      },
+      "slot_extractors": [
+        { "slot": "budget", "pattern": "\\bmy budget is\\s+([0-9][0-9,]*)", "group": 1 }
+      ],
+      "responses": ["Budget noted: {budget}."],
+      "memory_writes": [
+        { "op": "set_slot_from", "slot": "budget", "from_slot": "budget" },
+        { "op": "set_topic", "topic": "money" }
+      ]
+    },
+    {
+      "id": "money.recall-budget",
+      "domain": "money",
+      "priority": 7100,
+      "topic": "money",
+      "triggers": {
+        "phrases": ["what is my budget"]
+      },
+      "required_context": { "slots": ["budget"] },
+      "responses": ["Your budget is {budget}."],
+      "memory_writes": [{ "op": "set_topic", "topic": "money" }]
+    },
+    {
+      "id": "cooking.rice",
+      "domain": "cooking",
+      "priority": 1000,
+      "topic": "cooking",
+      "confidence_weight": 1.1,
+      "triggers": {
+        "keywords": ["rice"],
+        "phrases": ["cook rice", "boiled rice"]
+      },
+      "responses": ["Rinse the rice, cover with water, bring to a boil, then simmer for 12 minutes."],
+      "memory_writes": [{ "op": "set_topic", "topic": "cooking" }]
+    },
+    {
+      "id": "cooking.how-long-rice",
+      "domain": "cooking",
+      "priority": 1100,
+      "topic": "cooking",
+      "triggers": {
+        "phrases": ["how long"]
+      },
+      "required_context": { "topic": "cooking" },
+      "responses": ["About 12 minutes on a low simmer."],
+      "memory_writes": [{ "op": "set_topic", "topic": "cooking" }]
+    },
+    {
+      "id": "cooking.boil-egg",
+      "domain": "cooking",
+      "priority": 1000,
+      "topic": "cooking",
+      "triggers": {
+        "keywords": ["egg"],
+        "phrases": ["boil an egg", "boil eggs"]
+      },
+      "responses": ["Put the egg in cold water, bring to a boil, then simmer for 9 minutes."],
+      "memory_writes": [{ "op": "set_topic", "topic": "cooking" }]
+    },
+    {
+      "id": "farewell.bye",
+      "domain": "farewell",
+      "priority": 300,
+      "topic": "farewell",
+      "triggers": {
+        "keywords": ["bye", "goodbye"],
+        "phrases": ["see you"]
+      },
+      "responses": ["Goodbye!"],
+      "memory_writes": [{ "op": "clear_topic" }]
+    }
+  ]
+}

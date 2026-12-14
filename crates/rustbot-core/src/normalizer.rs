@@ -1,0 +1,423 @@
+//! Normalizer: lowercase, punctuation cleanup, contraction/slang expansion,
+//! and conservative 1-edit typo tolerance.
+//!
+//! The typo pass is deliberately conservative (mirroring PyBot's
+//! `normalize.py` principle that a wrong fix is worse than no fix): a token
+//! is only corrected when exactly one word in the known trigger vocabulary
+//! is one edit away. Ambiguous tokens are left as typed and recorded in
+//! [`Normalized::fixes`] never — only applied corrections are recorded.
+
+use std::collections::{HashMap, HashSet};
+
+/// One normalized line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Normalized {
+    /// Normalized text: tokens joined by single spaces.
+    pub text: String,
+    /// Normalized tokens, in order.
+    pub tokens: Vec<String>,
+    /// Typo corrections applied, as `(typed, corrected)` pairs.
+    pub fixes: Vec<(String, String)>,
+}
+
+/// SymSpell-style 1-delete index over the trigger vocabulary.
+///
+/// Maps every 1-character deletion of every vocabulary word to those
+/// words. A typo lookup only generates the token's own deletions (~len
+/// hash lookups) instead of scanning the whole vocabulary — at full-pack
+/// scale (14,986 words) that replaces a ~470µs/token scan with O(1)-ish
+/// lookups. Candidates from the index are still verified with an exact
+/// 1-edit check, and correction stays conservative: exactly one
+/// vocabulary word one edit away, or nothing.
+pub struct TypoIndex {
+    /// Vocabulary words by index (deduplicated).
+    words: Vec<String>,
+    /// Word -> index, for exact-vocabulary checks and deletion lookups.
+    word_index: HashMap<String, u32>,
+    /// 1-delete variant -> indices of words that delete to it. Values are
+    /// `u32` indices (not cloned strings) to keep the index lean: at
+    /// full-pack scale the naive `String -> Vec<String>` version cost
+    /// ~35 MB RSS and ~100 ms of startup in Phase 3.6 measurements.
+    deletes: HashMap<Box<str>, Vec<u32>>,
+}
+
+impl TypoIndex {
+    pub fn new<'a>(vocab: impl IntoIterator<Item = &'a str>) -> Self {
+        let mut words: Vec<String> = Vec::new();
+        let mut word_index: HashMap<String, u32> = HashMap::new();
+        for word in vocab {
+            if !word_index.contains_key(word) {
+                word_index.insert(word.to_string(), words.len() as u32);
+                words.push(word.to_string());
+            }
+        }
+        let mut deletes: HashMap<Box<str>, Vec<u32>> = HashMap::new();
+        for (idx, word) in words.iter().enumerate() {
+            for variant in delete_variants(word) {
+                deletes.entry(variant.into_boxed_str()).or_default().push(idx as u32);
+            }
+        }
+        TypoIndex { words, word_index, deletes }
+    }
+
+    pub fn vocab_len(&self) -> usize {
+        self.words.len()
+    }
+
+    /// Conservative correction: `Some(word)` only when the token is
+    /// alphabetic, at least 4 chars, not already in the vocabulary, and
+    /// exactly one vocabulary word is one edit away.
+    pub fn correct(&self, token: &str) -> Option<String> {
+        if token.len() < 4 || !token.chars().all(|c| c.is_ascii_alphabetic()) || self.word_index.contains_key(token) {
+            return None;
+        }
+        let mut candidates: HashSet<u32> = HashSet::new();
+        // Vocabulary words one deletion away from the token (insertion typo).
+        if let Some(idxs) = self.deletes.get(token) {
+            candidates.extend(idxs.iter().copied());
+        }
+        // Shared 1-delete variants (substitution/transposition typos) and
+        // the token's deletions that are themselves vocabulary words
+        // (deletion typos).
+        for variant in delete_variants(token) {
+            if let Some(&idx) = self.word_index.get(variant.as_str()) {
+                candidates.insert(idx);
+            }
+            if let Some(idxs) = self.deletes.get(variant.as_str()) {
+                candidates.extend(idxs.iter().copied());
+            }
+        }
+        let mut matched: Vec<&str> = candidates
+            .into_iter()
+            .map(|i| self.words[i as usize].as_str())
+            .filter(|w| is_one_edit(token, w))
+            .collect();
+        matched.sort_unstable();
+        matched.dedup();
+        if matched.len() == 1 {
+            Some(matched[0].to_string())
+        } else {
+            None
+        }
+    }
+}
+
+fn delete_variants(word: &str) -> Vec<String> {
+    let chars: Vec<char> = word.chars().collect();
+    let mut out = Vec::with_capacity(chars.len());
+    for i in 0..chars.len() {
+        let mut variant: String = chars[..i].iter().collect();
+        variant.extend(&chars[i + 1..]);
+        out.push(variant);
+    }
+    out
+}
+
+/// Normalize `input` against the known trigger vocabulary `vocab`
+/// (already-normalized trigger words; used only for typo tolerance).
+/// Builds a throwaway [`TypoIndex`] — hot paths should use
+/// [`normalize_with_index`] with a prebuilt index.
+pub fn normalize(input: &str, vocab: &HashSet<String>) -> Normalized {
+    let index = TypoIndex::new(vocab.iter().map(String::as_str));
+    normalize_with_index(input, &index)
+}
+
+/// Normalize `input` using a prebuilt [`TypoIndex`].
+pub fn normalize_with_index(input: &str, index: &TypoIndex) -> Normalized {
+    let basic = normalize_basic(input);
+    let mut tokens = Vec::with_capacity(basic.len());
+    let mut fixes = Vec::new();
+    for token in basic {
+        match index.correct(&token) {
+            Some(corrected) => {
+                fixes.push((token, corrected.clone()));
+                tokens.push(corrected);
+            }
+            None => tokens.push(token),
+        }
+    }
+    let text = tokens.join(" ");
+    Normalized { text, tokens, fixes }
+}
+
+/// Normalization without typo tolerance: lowercase, unaccent, punctuation
+/// cleanup/tokenization, contraction + slang expansion. Used for trigger
+/// compilation (so triggers and inputs always meet in the same space) as
+/// well as as the first stage of [`normalize`].
+pub fn normalize_basic(input: &str) -> Vec<String> {
+    let lowered = strip_accents(&input.to_lowercase());
+    let raw_tokens = tokenize(&lowered);
+    let mut out = Vec::with_capacity(raw_tokens.len());
+    for token in raw_tokens {
+        out.extend(expand_token(&token));
+    }
+    out
+}
+
+/// Convenience: [`normalize_basic`] joined back into one line.
+pub fn normalize_line(input: &str) -> String {
+    normalize_basic(input).join(" ")
+}
+
+/// Normalize one trigger term (keyword/phrase/avoid/all_of term) to a
+/// single-spaced normalized string. Fast path for the overwhelmingly
+/// common already-plain case (`[a-z0-9 ']` words needing no slang or
+/// contraction expansion): one allocation instead of the full
+/// lowercase/tokenize/expand pipeline. Anything else falls back to
+/// [`normalize_basic`], so semantics are identical either way.
+pub fn normalize_term(term: &str) -> String {
+    let plain = term.is_ascii()
+        && term.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b' ' || b == b'\'');
+    if plain {
+        let tokens: Vec<&str> = term.split_whitespace().collect();
+        if tokens.iter().all(|t| slang_expansion(t).is_none()) {
+            return tokens.join(" ");
+        }
+    }
+    normalize_basic(term).join(" ")
+}
+
+fn strip_accents(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' => 'a',
+            'è' | 'é' | 'ê' | 'ë' | 'ē' => 'e',
+            'ì' | 'í' | 'î' | 'ï' | 'ī' => 'i',
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ō' => 'o',
+            'ù' | 'ú' | 'û' | 'ü' | 'ū' => 'u',
+            'ý' | 'ÿ' => 'y',
+            'ñ' => 'n',
+            'ç' => 'c',
+            'ß' => 's',
+            other => other,
+        })
+        .collect()
+}
+
+/// Split into word-ish tokens. Keeps intra-token apostrophes ("don't"),
+/// decimal/thousands separators between digits ("1.5", "1,500"), and a
+/// trailing "%" on numbers. Everything else is a delimiter.
+fn tokenize(s: &str) -> Vec<String> {
+    let chars: Vec<char> = s.chars().collect();
+    let mut tokens = Vec::new();
+    let mut cur = String::new();
+    for (i, &c) in chars.iter().enumerate() {
+        let next_is_digit = chars.get(i + 1).is_some_and(|n| n.is_alphanumeric());
+        let keep = if c.is_alphanumeric() {
+            true
+        } else if c == '\'' {
+            !cur.is_empty() && next_is_digit
+        } else if c == '.' || c == ',' {
+            cur.chars().last().is_some_and(|p| p.is_ascii_digit()) && next_is_digit
+        } else if c == '%' {
+            !cur.is_empty()
+        } else {
+            false
+        };
+        if keep {
+            cur.push(c);
+        } else if !cur.is_empty() {
+            tokens.push(std::mem::take(&mut cur));
+        }
+    }
+    if !cur.is_empty() {
+        tokens.push(cur);
+    }
+    tokens
+}
+
+/// Contraction / slang expansion table: `Some(words)` if the token expands.
+fn slang_expansion(token: &str) -> Option<&'static [&'static str]> {
+    Some(match token {
+        "i'm" | "im" => &["i", "am"],
+        "you're" | "youre" => &["you", "are"],
+        "we're" => &["we", "are"],
+        "it's" | "its" => &["it", "is"],
+        "what's" | "whats" => &["what", "is"],
+        "don't" | "dont" => &["do", "not"],
+        "can't" | "cant" | "cannot" => &["can", "not"],
+        "won't" | "wont" => &["will", "not"],
+        "didn't" | "didnt" => &["did", "not"],
+        "isn't" | "isnt" => &["is", "not"],
+        "aren't" | "arent" => &["are", "not"],
+        "haven't" | "havent" => &["have", "not"],
+        "i've" | "ive" => &["i", "have"],
+        "u" => &["you"],
+        "ur" => &["your"],
+        "pls" | "plz" => &["please"],
+        "thx" => &["thanks"],
+        "wanna" => &["want", "to"],
+        "gonna" => &["going", "to"],
+        "gotta" => &["have", "to"],
+        "idk" => &["i", "do", "not", "know"],
+        "btw" => &["by", "the", "way"],
+        "omg" => &["oh", "my", "god"],
+        _ => return None,
+    })
+}
+
+/// Contraction / slang expansion for one token.
+fn expand_token(token: &str) -> Vec<String> {
+    match slang_expansion(token) {
+        Some(words) => words.iter().map(|w| w.to_string()).collect(),
+        None => vec![token.to_string()],
+    }
+}
+
+/// True if `a` becomes `b` with one insertion, deletion, substitution,
+/// or adjacent transposition. Allocation-free on ASCII (the common case);
+/// falls back to char vectors for non-ASCII.
+fn is_one_edit(a: &str, b: &str) -> bool {
+    if a.is_ascii() && b.is_ascii() {
+        return is_one_edit_bytes(a.as_bytes(), b.as_bytes());
+    }
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    if a == b {
+        return false;
+    }
+    match a.len().abs_diff(b.len()) {
+        0 => {
+            let diffs: Vec<usize> = (0..a.len()).filter(|&i| a[i] != b[i]).collect();
+            match diffs.len() {
+                1 => true,
+                2 => {
+                    let (i, j) = (diffs[0], diffs[1]);
+                    j == i + 1 && a[i] == b[j] && a[j] == b[i]
+                }
+                _ => false,
+            }
+        }
+        1 => is_one_edit_seq(&a, &b),
+        _ => false,
+    }
+}
+
+fn is_one_edit_bytes(a: &[u8], b: &[u8]) -> bool {
+    if a == b {
+        return false;
+    }
+    match a.len().abs_diff(b.len()) {
+        0 => {
+            let (mut first, mut second) = (usize::MAX, usize::MAX);
+            for i in 0..a.len() {
+                if a[i] != b[i] {
+                    if first == usize::MAX {
+                        first = i;
+                    } else if second == usize::MAX {
+                        second = i;
+                    } else {
+                        return false;
+                    }
+                }
+            }
+            if second == usize::MAX {
+                first != usize::MAX // exactly one substitution
+            } else {
+                second == first + 1 && a[first] == b[second] && a[second] == b[first]
+            }
+        }
+        1 => is_one_edit_seq(a, b),
+        _ => false,
+    }
+}
+
+/// One insertion/deletion between equal-ish sequences (generic over bytes/chars).
+fn is_one_edit_seq<T: PartialEq>(a: &[T], b: &[T]) -> bool {
+    let (long, short) = if a.len() > b.len() { (a, b) } else { (b, a) };
+    let (mut i, mut j, mut skipped) = (0, 0, false);
+    while i < long.len() && j < short.len() {
+        if long[i] == short[j] {
+            i += 1;
+            j += 1;
+        } else if !skipped {
+            skipped = true;
+            i += 1;
+        } else {
+            return false;
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn vocab(words: &[&str]) -> HashSet<String> {
+        words.iter().map(|w| w.to_string()).collect()
+    }
+
+    #[test]
+    fn lowercase_punctuation_and_spacing() {
+        let n = normalize("  Hello, WORLD!!  ", &HashSet::new());
+        assert_eq!(n.text, "hello world");
+        assert_eq!(n.tokens, vec!["hello", "world"]);
+    }
+
+    #[test]
+    fn contractions_and_slang_expand() {
+        let empty = HashSet::new();
+        assert_eq!(normalize("I don't wanna go", &empty).text, "i do not want to go");
+        assert_eq!(normalize("cant breathe!!", &empty).text, "can not breathe");
+        assert_eq!(normalize("whats ur name", &empty).text, "what is your name");
+        assert_eq!(normalize("im sam", &empty).text, "i am sam");
+    }
+
+    #[test]
+    fn numbers_stay_single_tokens() {
+        let n = normalize("my budget is 1,500.50$", &HashSet::new());
+        assert!(n.tokens.contains(&"1,500.50".to_string()), "tokens: {:?}", n.tokens);
+    }
+
+    #[test]
+    fn unambiguous_typo_is_corrected_and_recorded() {
+        let n = normalize("helo there", &vocab(&["hello", "hey"]));
+        assert_eq!(n.tokens[0], "hello");
+        assert_eq!(n.fixes, vec![("helo".to_string(), "hello".to_string())]);
+    }
+
+    #[test]
+    fn ambiguous_typo_is_left_alone() {
+        // "plane" is one edit from both "planet" and "planel".
+        let n = normalize("plane", &vocab(&["planet", "planel"]));
+        assert_eq!(n.text, "plane");
+        assert!(n.fixes.is_empty());
+    }
+
+    #[test]
+    fn short_and_known_tokens_are_never_corrected() {
+        let n = normalize("hi cat", &vocab(&["hi", "dog", "bat"]));
+        assert_eq!(n.text, "hi cat");
+        assert!(n.fixes.is_empty());
+    }
+
+    #[test]
+    fn transposition_counts_as_one_edit() {
+        let n = normalize("hte rice", &vocab(&["the", "rice"]));
+        // "hte" is 3 chars, below the correction floor: left alone.
+        assert_eq!(n.tokens[0], "hte");
+        let n = normalize("hlelo", &vocab(&["hello"]));
+        assert_eq!(n.tokens[0], "hello");
+    }
+
+    #[test]
+    fn typo_index_covers_each_edit_kind() {
+        let index = TypoIndex::new(["hello", "planet", "radiator"].iter().copied());
+        assert_eq!(index.correct("helo"), Some("hello".to_string())); // deletion
+        assert_eq!(index.correct("hxllo"), Some("hello".to_string())); // substitution
+        assert_eq!(index.correct("helllo"), Some("hello".to_string())); // insertion
+        assert_eq!(index.correct("radiatior"), Some("radiator".to_string())); // transposition
+        assert_eq!(index.correct("planet"), None, "known words are never 'corrected'");
+        assert_eq!(index.correct("flurbozanzibar"), None, "gibberish stays gibberish");
+        assert_eq!(index.correct("hi"), None, "below the length floor");
+    }
+
+    #[test]
+    fn typo_index_gibberish_batch_is_uncorrected() {
+        // The Phase 3.5 probe tokens: none should map onto a real vocab.
+        let index = TypoIndex::new(["hello", "planet", "radiator", "cooking", "budget"].iter().copied());
+        for tok in ["flurbozanzibar", "quixoticjamboree", "wobblefratz", "snizzlequaf"] {
+            assert_eq!(index.correct(tok), None, "{tok}");
+        }
+    }
+}

@@ -1,0 +1,5 @@
+/target
+# Regenerate with tools/benchmark.py / tools/convert_pybot.py
+/bench/pack-*.json
+/bench/evals-*.jsonl
+/bench/bench_evals.jsonl

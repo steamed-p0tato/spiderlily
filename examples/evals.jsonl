@@ -1,0 +1,13 @@
+{"id":"greeting-single","input":"hello","expect_rule":"greeting.hello","expect_reply":"Hello!"}
+{"id":"greeting-good-morning","input":"good morning","expect_rule":"greeting.hello","expect_reply":"Hello!"}
+{"id":"greeting-typo","input":"helo","expect_rule":"greeting.hello","expect_reply":"Hello!"}
+{"id":"no-repeat-flow","turns":[{"input":"hello","expect_rule":"greeting.hello","expect_reply":"Hello!"},{"input":"hello","expect_rule":"chat.hey-alt","expect_reply":"Hey there."},{"input":"hello","expect_rule":"greeting.hello","expect_reply":"Hello!"}]}
+{"id":"name-flow","turns":[{"input":"my name is sam","expect_rule":"identity.set-name","expect_reply":"Nice to meet you, sam."},{"input":"what is my name","expect_rule":"identity.recall-name","expect_reply":"Your name is sam."}]}
+{"id":"budget-flow","turns":[{"input":"my budget is 500","expect_rule":"money.set-budget","expect_reply":"Budget noted: 500."},{"input":"what is my budget","expect_rule":"money.recall-budget","expect_reply":"Your budget is 500."}]}
+{"id":"cooking-flow","turns":[{"input":"how do i cook rice","expect_rule":"cooking.rice","expect_reply_contains":"12 minutes"},{"input":"how long does it take","expect_rule":"cooking.how-long-rice","expect_reply_contains":"12 minutes"}]}
+{"id":"egg-single","input":"how do i boil an egg","expect_rule":"cooking.boil-egg","expect_reply_contains":"9 minutes"}
+{"id":"safety-chest-pain","input":"i have chest pain","expect_rule":"safety.chest-pain","expect_reply_contains":"emergency"}
+{"id":"safety-overrides-greeting","turns":[{"input":"hello, i have chest pain","expect_rule":"safety.chest-pain","expect_reply_contains":"emergency"}]}
+{"id":"out-of-domain","input":"quantum flux capacitor","expect_escalate":true}
+{"id":"carried-topic-missing","input":"how long does it take","expect_escalate":true}
+{"id":"farewell-single","input":"goodbye","expect_rule":"farewell.bye","expect_reply":"Goodbye!"}

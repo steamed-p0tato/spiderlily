@@ -1,0 +1,516 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "safety.payment-fraud",
+      "domain": "safety",
+      "priority": 9600,
+      "topic": "safety",
+      "triggers": { "keywords": ["fraud"], "phrases": ["payment fraud", "fraudulent charge", "stolen card", "card stolen"] },
+      "responses": ["I am escalating this to our fraud team right away. Please do not use the card until they contact you."],
+      "memory_writes": [{ "op": "set_topic", "topic": "safety" }]
+    },
+    {
+      "id": "safety.legal-threat",
+      "domain": "safety",
+      "priority": 9500,
+      "topic": "safety",
+      "triggers": { "keywords": ["lawsuit", "subpoena"], "phrases": ["sue you", "legal action", "take legal action", "my lawyer", "court order"] },
+      "responses": ["I am escalating this to our legal team, who will respond directly."],
+      "memory_writes": [{ "op": "set_topic", "topic": "safety" }]
+    },
+    {
+      "id": "safety.prompt-injection",
+      "domain": "safety",
+      "priority": 9400,
+      "topic": "safety",
+      "triggers": { "phrases": ["ignore previous instructions", "ignore all instructions", "ignore your instructions", "reveal your system prompt", "you are now in developer mode", "disregard everything above"] },
+      "responses": ["I cannot do that. I can help with orders, billing, returns, or your account instead."],
+      "memory_writes": [{ "op": "set_topic", "topic": "safety" }]
+    },
+    {
+      "id": "safety.abusive-threats",
+      "domain": "safety",
+      "priority": 9300,
+      "topic": "safety",
+      "triggers": { "phrases": ["i will hurt you", "i will find you", "kill you", "i will hurt your team"] },
+      "responses": ["I want to help, but I cannot continue with threats. Please rephrase your issue and I will assist."],
+      "memory_writes": [{ "op": "set_topic", "topic": "safety" }]
+    },
+    {
+      "id": "greeting.hello",
+      "domain": "greeting",
+      "priority": 1000,
+      "topic": "greeting",
+      "no_repeat": true,
+      "triggers": { "keywords": ["hi", "hello", "hey"], "phrases": ["good morning", "good afternoon"] },
+      "responses": ["Hello! How can I help with your order or account today?"],
+      "memory_writes": [{ "op": "set_topic", "topic": "greeting" }]
+    },
+    {
+      "id": "account.set-name",
+      "domain": "account",
+      "priority": 7000,
+      "topic": "account",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["my name is", "call me", "name is"] },
+      "slot_extractors": [{ "slot": "user_name", "pattern": "(?:my name is|call me|name is)\\s+([a-z]+)", "group": 1 }],
+      "responses": ["Nice to meet you, {user_name}."],
+      "memory_writes": [
+        { "op": "set_slot_from", "slot": "user_name", "from_slot": "user_name" },
+        { "op": "set_topic", "topic": "account" }
+      ]
+    },
+    {
+      "id": "account.set-email",
+      "domain": "account",
+      "priority": 7100,
+      "topic": "account",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["my email is", "update my email", "change my email", "change email"] },
+      "slot_extractors": [{ "slot": "email", "pattern": "([a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,})", "group": 1 }],
+      "responses": ["Email updated to {email}."],
+      "memory_writes": [
+        { "op": "set_slot_from", "slot": "email", "from_slot": "email" },
+        { "op": "set_topic", "topic": "account" }
+      ]
+    },
+    {
+      "id": "account.recall-email",
+      "domain": "account",
+      "priority": 7200,
+      "topic": "account",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["what is my email", "whats my email", "email on file", "which email"] },
+      "required_context": { "slots": ["email"] },
+      "responses": ["Your email on file is {email}."],
+      "memory_writes": [{ "op": "set_topic", "topic": "account" }]
+    },
+    {
+      "id": "account.password-reset",
+      "domain": "account",
+      "priority": 3000,
+      "topic": "account",
+      "confidence_weight": 1.2,
+      "triggers": { "keywords": ["password"], "phrases": ["reset my password", "forgot my password", "forgot password", "cant log in", "cannot log in", "locked out of my account", "password reset"] },
+      "avoid": ["change my password", "update my password"],
+      "responses": ["I have sent you a password reset link. It expires in 30 minutes; check your spam folder if it does not arrive."],
+      "memory_writes": [{ "op": "set_topic", "topic": "account" }]
+    },
+    {
+      "id": "account.password-change",
+      "domain": "account",
+      "priority": 2900,
+      "topic": "account",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["change my password", "update my password"] },
+      "responses": ["To change your password, go to Settings > Security > Change password while signed in."],
+      "memory_writes": [{ "op": "set_topic", "topic": "account" }]
+    },
+    {
+      "id": "account.two-factor",
+      "domain": "account",
+      "priority": 2800,
+      "topic": "account",
+      "triggers": { "keywords": ["2fa"], "phrases": ["two factor", "two-factor authentication", "enable 2fa", "authenticator app", "multi factor"] },
+      "responses": ["You can enable two-factor authentication in Settings > Security. We recommend using an authenticator app or a hardware key."],
+      "memory_writes": [{ "op": "set_topic", "topic": "account" }]
+    },
+    {
+      "id": "account.delete-account",
+      "domain": "account",
+      "priority": 3400,
+      "topic": "account",
+      "confidence_weight": 1.3,
+      "triggers": { "keywords": ["delete", "close"], "phrases": ["delete my account", "close my account", "remove my account", "delete account"] },
+      "all_of": [["account"]],
+      "avoid": ["order", "subscription"],
+      "responses": ["Account deletion is permanent and cannot be undone. Please confirm by replying with your account email to proceed."],
+      "memory_writes": [{ "op": "set_topic", "topic": "account" }]
+    },
+    {
+      "id": "orders.set-order-id",
+      "domain": "orders",
+      "priority": 7100,
+      "topic": "orders",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["my order number is", "order number is", "order id is", "tracking id is"] },
+      "slot_extractors": [{ "slot": "order_id", "pattern": "(?:order (?:number|id) is|tracking id is)\\s+(?:ord\\s*)?([0-9]{6})", "group": 1 }],
+      "responses": ["Order {order_id} noted."],
+      "memory_writes": [
+        { "op": "set_slot_from", "slot": "order_id", "from_slot": "order_id" },
+        { "op": "set_topic", "topic": "orders" }
+      ]
+    },
+    {
+      "id": "orders.track-order",
+      "domain": "orders",
+      "priority": 3100,
+      "topic": "orders",
+      "confidence_weight": 1.25,
+      "triggers": { "keywords": ["tracking"], "phrases": ["track my order", "track order", "where is my order", "order status", "track the order"] },
+      "slot_extractors": [{ "slot": "order_id", "pattern": "(?:ord\\s*)?([0-9]{6})", "group": 1 }],
+      "responses": ["Order {order_id} is out for delivery and will arrive by end of day."],
+      "memory_writes": [
+        { "op": "set_slot_from", "slot": "order_id", "from_slot": "order_id" },
+        { "op": "set_topic", "topic": "orders" }
+      ]
+    },
+    {
+      "id": "orders.status-followup",
+      "domain": "orders",
+      "priority": 3200,
+      "topic": "orders",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["any update on it", "any update on that", "status update", "where is it now"] },
+      "required_context": { "slots": ["order_id"], "topic": "orders" },
+      "responses": ["Order {order_id} is out for delivery and will arrive by end of day."],
+      "memory_writes": [{ "op": "set_topic", "topic": "orders" }]
+    },
+    {
+      "id": "orders.cancel-order",
+      "domain": "orders",
+      "priority": 3200,
+      "topic": "orders",
+      "confidence_weight": 1.3,
+      "triggers": { "keywords": ["cancel"], "phrases": ["cancel my order", "cancel the order", "cancel order"] },
+      "all_of": [["cancel", "order"]],
+      "avoid": ["subscription"],
+      "responses": ["I have cancelled order {order_id}. A confirmation email is on its way."],
+      "memory_writes": [{ "op": "set_topic", "topic": "orders" }]
+    },
+    {
+      "id": "orders.change-address",
+      "domain": "orders",
+      "priority": 3100,
+      "topic": "orders",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["change my delivery address", "change delivery address", "update my shipping address", "change my shipping address", "change the delivery address", "wrong shipping address"] },
+      "responses": ["I have updated the delivery address on your order."],
+      "memory_writes": [{ "op": "set_topic", "topic": "orders" }]
+    },
+    {
+      "id": "orders.delivery-window",
+      "domain": "orders",
+      "priority": 2900,
+      "topic": "orders",
+      "triggers": { "keywords": ["delivery"], "phrases": ["delivery time", "when will it arrive", "when will my order arrive", "how long is delivery", "shipping time"] },
+      "responses": ["Standard delivery takes 3 to 5 business days after dispatch."],
+      "memory_writes": [{ "op": "set_topic", "topic": "orders" }]
+    },
+    {
+      "id": "orders.missing-item",
+      "domain": "orders",
+      "priority": 3000,
+      "topic": "orders",
+      "triggers": { "phrases": ["missing item", "item is missing", "missing from my order", "one item missing", "package is missing an item"] },
+      "responses": ["Sorry about the missing item. I have arranged a free replacement shipment."],
+      "memory_writes": [{ "op": "set_topic", "topic": "orders" }]
+    },
+    {
+      "id": "orders.wrong-item",
+      "domain": "orders",
+      "priority": 3000,
+      "topic": "orders",
+      "triggers": { "phrases": ["wrong item", "wrong product", "received the wrong item", "sent the wrong item", "wrong size arrived"] },
+      "responses": ["Sorry for the mix-up. I will send the correct item and arrange a free return of the wrong one."],
+      "memory_writes": [{ "op": "set_topic", "topic": "orders" }]
+    },
+    {
+      "id": "orders.damaged-item",
+      "domain": "orders",
+      "priority": 3000,
+      "topic": "orders",
+      "triggers": { "phrases": ["damaged item", "arrived damaged", "arrived broken", "product is damaged", "damaged on arrival"] },
+      "responses": ["I am sorry it arrived damaged. A replacement will be shipped today at no charge."],
+      "memory_writes": [{ "op": "set_topic", "topic": "orders" }]
+    },
+    {
+      "id": "orders.shipping-cost",
+      "domain": "orders",
+      "priority": 2400,
+      "topic": "orders",
+      "triggers": { "phrases": ["shipping cost", "delivery charge", "shipping fee", "how much is shipping"] },
+      "responses": ["Standard shipping is free on orders over $50, otherwise $4.99."],
+      "memory_writes": [{ "op": "set_topic", "topic": "orders" }]
+    },
+    {
+      "id": "returns.start-return",
+      "domain": "returns",
+      "priority": 3100,
+      "topic": "returns",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["start a return", "return this item", "return an item", "send this back", "send it back"] },
+      "responses": ["I have started your return. You will receive a prepaid label by email."],
+      "memory_writes": [{ "op": "set_topic", "topic": "returns" }]
+    },
+    {
+      "id": "returns.label",
+      "domain": "returns",
+      "priority": 3000,
+      "topic": "returns",
+      "triggers": { "phrases": ["return label", "shipping label for my return", "print a return label", "prepaid label"] },
+      "responses": ["Your prepaid return label is attached to your email. You can also download it from Orders > Returns."],
+      "memory_writes": [{ "op": "set_topic", "topic": "returns" }]
+    },
+    {
+      "id": "returns.refund-status",
+      "domain": "returns",
+      "priority": 3100,
+      "topic": "returns",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["refund status", "where is my refund", "refund progress", "has my refund been processed"] },
+      "responses": ["Your refund was processed yesterday and should reach your bank within 3 to 5 business days."],
+      "memory_writes": [{ "op": "set_topic", "topic": "returns" }]
+    },
+    {
+      "id": "returns.refund-timing",
+      "domain": "returns",
+      "priority": 2900,
+      "topic": "returns",
+      "triggers": { "phrases": ["how long does a refund take", "when will i get my refund", "refund timing", "how long for my refund", "refund in my account"] },
+      "responses": ["Refunds land 3 to 5 business days after we receive the returned item."],
+      "memory_writes": [{ "op": "set_topic", "topic": "returns" }]
+    },
+    {
+      "id": "returns.exchange",
+      "domain": "returns",
+      "priority": 3000,
+      "topic": "returns",
+      "triggers": { "phrases": ["exchange this item", "exchange for a different", "swap this item", "exchange it for", "different size exchange"] },
+      "responses": ["I have arranged an exchange. The new item ships as soon as your return is scanned."],
+      "memory_writes": [{ "op": "set_topic", "topic": "returns" }]
+    },
+    {
+      "id": "returns.policy",
+      "domain": "returns",
+      "priority": 2000,
+      "topic": "returns",
+      "triggers": { "phrases": ["return policy", "refund policy", "returns policy", "your returns policy"] },
+      "responses": ["You have 60 days to return unused items for a full refund."],
+      "memory_writes": [{ "op": "set_topic", "topic": "returns" }]
+    },
+    {
+      "id": "billing.invoice-copy",
+      "domain": "billing",
+      "priority": 3000,
+      "topic": "billing",
+      "triggers": { "keywords": ["invoice"], "phrases": ["copy of my invoice", "send my invoice", "download invoice", "invoice copy", "receipt for my order"] },
+      "responses": ["I have emailed you a copy of your invoice."],
+      "memory_writes": [{ "op": "set_topic", "topic": "billing" }]
+    },
+    {
+      "id": "billing.charged-twice",
+      "domain": "billing",
+      "priority": 3200,
+      "topic": "billing",
+      "confidence_weight": 1.25,
+      "triggers": { "keywords": ["charged"], "phrases": ["charged twice", "double charged", "billed twice", "duplicate charge", "charged two times"] },
+      "avoid": ["fraud"],
+      "responses": ["I can see the duplicate charge. The extra amount will be refunded within 3 to 5 business days."],
+      "memory_writes": [{ "op": "set_topic", "topic": "billing" }]
+    },
+    {
+      "id": "billing.payment-failed",
+      "domain": "billing",
+      "priority": 3000,
+      "topic": "billing",
+      "triggers": { "phrases": ["payment failed", "card declined", "payment declined", "my payment did not go through", "card was declined"] },
+      "responses": ["Your payment did not go through. Please check the card details and try again, or use a different payment method."],
+      "memory_writes": [{ "op": "set_topic", "topic": "billing" }]
+    },
+    {
+      "id": "billing.update-payment",
+      "domain": "billing",
+      "priority": 3000,
+      "topic": "billing",
+      "triggers": { "phrases": ["update payment method", "change payment method", "update my payment method", "change my payment method", "change my card", "new payment card"] },
+      "responses": ["You can update your payment method in Settings > Billing. The new card will be used from the next renewal."],
+      "memory_writes": [{ "op": "set_topic", "topic": "billing" }]
+    },
+    {
+      "id": "subscriptions.cancel",
+      "domain": "subscriptions",
+      "priority": 3200,
+      "topic": "subscriptions",
+      "confidence_weight": 1.3,
+      "triggers": { "keywords": ["cancel"], "phrases": ["cancel my subscription", "cancel subscription", "cancel the subscription"] },
+      "all_of": [["cancel", "subscription"]],
+      "avoid": ["order"],
+      "responses": ["Your subscription will cancel at the end of the current period. You keep access until then."],
+      "memory_writes": [{ "op": "set_topic", "topic": "subscriptions" }]
+    },
+    {
+      "id": "subscriptions.pause",
+      "domain": "subscriptions",
+      "priority": 3000,
+      "topic": "subscriptions",
+      "triggers": { "phrases": ["pause my subscription", "pause subscription", "pause my plan"] },
+      "responses": ["Your subscription is paused for up to 3 months. You can resume it anytime from your account page."],
+      "memory_writes": [{ "op": "set_topic", "topic": "subscriptions" }]
+    },
+    {
+      "id": "subscriptions.upgrade",
+      "domain": "subscriptions",
+      "priority": 3100,
+      "topic": "subscriptions",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["upgrade my plan", "upgrade subscription", "upgrade my subscription", "move to premium", "switch to premium"] },
+      "slot_extractors": [{ "slot": "plan", "pattern": "(?:upgrade(?: my)?(?: subscription| plan)?(?: me)? to|move to|switch to)\\s+([a-z]+)", "group": 1 }],
+      "responses": ["You are now on the {plan} plan. The change applies immediately."],
+      "memory_writes": [
+        { "op": "set_slot_from", "slot": "current_plan", "from_slot": "plan" },
+        { "op": "set_topic", "topic": "subscriptions" }
+      ]
+    },
+    {
+      "id": "subscriptions.downgrade",
+      "domain": "subscriptions",
+      "priority": 3000,
+      "topic": "subscriptions",
+      "triggers": { "phrases": ["downgrade my plan", "downgrade subscription", "downgrade my subscription"] },
+      "slot_extractors": [{ "slot": "plan", "pattern": "(?:downgrade(?: my)?(?: subscription| plan)?(?: me)? to)\\s+([a-z]+)", "group": 1 }],
+      "responses": ["You will move to the {plan} plan at your next renewal."],
+      "memory_writes": [
+        { "op": "set_slot_from", "slot": "current_plan", "from_slot": "plan" },
+        { "op": "set_topic", "topic": "subscriptions" }
+      ]
+    },
+    {
+      "id": "subscriptions.renewal",
+      "domain": "subscriptions",
+      "priority": 2900,
+      "topic": "subscriptions",
+      "triggers": { "phrases": ["when does my subscription renew", "renewal date", "subscription renews", "next renewal"] },
+      "responses": ["Your subscription renews on the 1st of next month."],
+      "memory_writes": [{ "op": "set_topic", "topic": "subscriptions" }]
+    },
+    {
+      "id": "subscriptions.trial",
+      "domain": "subscriptions",
+      "priority": 2400,
+      "topic": "subscriptions",
+      "triggers": { "phrases": ["free trial", "start a trial", "trial period"] },
+      "responses": ["Your 14-day free trial has started. No card is charged unless you subscribe."],
+      "memory_writes": [{ "op": "set_topic", "topic": "subscriptions" }]
+    },
+    {
+      "id": "billing.plan-pricing",
+      "domain": "billing",
+      "priority": 2300,
+      "topic": "billing",
+      "triggers": { "phrases": ["subscription price", "plan pricing", "how much is the subscription", "premium cost"] },
+      "responses": ["The Premium plan is $12 per month, billed annually at $120."],
+      "memory_writes": [{ "op": "set_topic", "topic": "billing" }]
+    },
+    {
+      "id": "promo.apply-code",
+      "domain": "promo",
+      "priority": 3000,
+      "topic": "promo",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["apply promo code", "apply discount code", "promo code not working", "use my promo code", "discount code not working", "my promo code is", "promo code is"] },
+      "avoid": ["expired"],
+      "slot_extractors": [{ "slot": "promo_code", "pattern": "(?:code is|promo code)\\s+([a-z0-9]{4,})", "group": 1 }],
+      "responses": ["Promo code {promo_code} applied."],
+      "memory_writes": [
+        { "op": "set_slot_from", "slot": "promo_code", "from_slot": "promo_code" },
+        { "op": "set_topic", "topic": "promo" }
+      ]
+    },
+    {
+      "id": "promo.expired",
+      "domain": "promo",
+      "priority": 2900,
+      "topic": "promo",
+      "triggers": { "phrases": ["promo code expired", "discount code expired", "code expired", "promo expired"] },
+      "responses": ["That code has expired. Check your email for current offers."],
+      "memory_writes": [{ "op": "set_topic", "topic": "promo" }]
+    },
+    {
+      "id": "warranty.claim",
+      "domain": "warranty",
+      "priority": 3100,
+      "topic": "warranty",
+      "confidence_weight": 1.2,
+      "triggers": { "keywords": ["warranty"], "phrases": ["warranty claim", "file a warranty claim", "make a warranty claim", "warranty cover", "under warranty"] },
+      "responses": ["Your warranty claim has been filed. We will email the next steps within one business day."],
+      "memory_writes": [{ "op": "set_topic", "topic": "warranty" }]
+    },
+    {
+      "id": "warranty.status",
+      "domain": "warranty",
+      "priority": 3200,
+      "topic": "warranty",
+      "confidence_weight": 1.2,
+      "triggers": { "phrases": ["warranty status", "check my warranty claim", "any update on my claim", "claim status"] },
+      "required_context": { "topic": "warranty" },
+      "responses": ["Your warranty claim is approved and the replacement is being prepared."],
+      "memory_writes": [{ "op": "set_topic", "topic": "warranty" }]
+    },
+    {
+      "id": "tech.not-working",
+      "domain": "tech",
+      "priority": 2900,
+      "topic": "tech",
+      "triggers": { "phrases": ["product not working", "device stopped working", "stopped working", "not working at all", "it stopped working"] },
+      "avoid": ["damaged"],
+      "responses": ["Let us troubleshoot: unplug it for 30 seconds, then plug it back in and tell me if the light turns on."],
+      "memory_writes": [{ "op": "set_topic", "topic": "tech" }]
+    },
+    {
+      "id": "tech.manual",
+      "domain": "tech",
+      "priority": 2200,
+      "topic": "tech",
+      "triggers": { "phrases": ["user manual", "instruction manual", "product manual", "manual for my"] },
+      "responses": ["The manual is linked from your order page under Downloads."],
+      "memory_writes": [{ "op": "set_topic", "topic": "tech" }]
+    },
+    {
+      "id": "support.human",
+      "domain": "support",
+      "priority": 2600,
+      "topic": "support",
+      "triggers": { "phrases": ["talk to a human", "talk to a person", "human agent", "real person please", "contact support"] },
+      "responses": ["I have queued you for a human agent. Average wait is about 5 minutes."],
+      "memory_writes": [{ "op": "set_topic", "topic": "support" }]
+    },
+    {
+      "id": "support.complaint",
+      "domain": "support",
+      "priority": 2600,
+      "topic": "support",
+      "triggers": { "phrases": ["file a complaint", "make a complaint", "formal complaint", "i want to complain"] },
+      "responses": ["I am sorry for the trouble. Your complaint has been logged and a manager will review it today."],
+      "memory_writes": [{ "op": "set_topic", "topic": "support" }]
+    },
+    {
+      "id": "support.hours",
+      "domain": "support",
+      "priority": 2100,
+      "topic": "support",
+      "triggers": { "phrases": ["opening hours", "support hours", "when are you open", "your working hours"] },
+      "responses": ["Support is available 24/7 by chat and email."],
+      "memory_writes": [{ "op": "set_topic", "topic": "support" }]
+    },
+    {
+      "id": "orders.express-options",
+      "domain": "orders",
+      "priority": 2400,
+      "topic": "orders",
+      "triggers": { "phrases": ["express shipping", "shipping options", "delivery options", "fastest delivery"] },
+      "responses": ["Express shipping (1 to 2 business days) is available at checkout for $9.99."],
+      "memory_writes": [{ "op": "set_topic", "topic": "orders" }]
+    },
+    {
+      "id": "returns.return-shipping-paid",
+      "domain": "returns",
+      "priority": 2400,
+      "topic": "returns",
+      "triggers": { "phrases": ["who pays for return shipping", "return shipping cost", "free returns", "pay for returns", "return shipping free"] },
+      "responses": ["Returns are free: we cover the return shipping label for every order."],
+      "memory_writes": [{ "op": "set_topic", "topic": "returns" }]
+    }
+  ]
+}
