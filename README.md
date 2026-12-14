@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/spiderlily.gif" alt="SpiderLily blooming" width="640">
+  <img src="assets/demo.gif" alt="SpiderLily terminal demo" width="760">
 </p>
 
 # SpiderLily
@@ -10,9 +10,8 @@ A fast, scalable, zero-LLM conversational rule engine in Rust, inspired by
 [`huggingface/pybot`](../pybot) (see [`ARCHITECTURE.md`](ARCHITECTURE.md) for the
 Phase 1 extraction).
 
-<p align="center">
-  <img src="assets/spiderlily-ascii.gif" alt="SpiderLily ASCII art, swaying" width="320">
-</p>
+*Demo GIF made with [gifos](https://github.com/x0rzavi/github-readme-terminal)
+— see [`tools/make_demo.py`](tools/make_demo.py) to regenerate it.*
 
 ```text
                           .
@@ -46,8 +45,7 @@ spiderlily/
   Cargo.toml                    workspace (rustbot-core + rustbot-cli)
   ARCHITECTURE.md               Phase 1: pybot extraction (approved)
   assets/
-    spiderlily.gif              blooming spider lily (README banner)
-    spiderlily-ascii.gif        swaying ASCII-art spider lily (README)
+    demo.gif                    terminal demo (README banner, via gifos)
   schemas/
     rule_schema.json            JSON Schema (draft 2020-12) for rule packs
   examples/
