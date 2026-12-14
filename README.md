@@ -1,17 +1,53 @@
-# RustBot (Deterministic Rule-Engine SDK)
+<p align="center">
+  <img src="assets/spiderlily.gif" alt="SpiderLily blooming" width="640">
+</p>
+
+# SpiderLily
+
+*Deterministic Rule-Engine SDK — formerly RustBot.*
 
 A fast, scalable, zero-LLM conversational rule engine in Rust, inspired by
 [`huggingface/pybot`](../pybot) (see [`ARCHITECTURE.md`](ARCHITECTURE.md) for the
 Phase 1 extraction).
+
+<p align="center">
+  <img src="assets/spiderlily-ascii.gif" alt="SpiderLily ASCII art, swaying" width="320">
+</p>
+
+```text
+                          .
+                          |
+                     \    |    /
+                      \   |   /     ~
+                       \  |  /    ~
+                        \ | /   .~
+                         \|/  .~
+                   --- ---(*)--- ---
+                         /|\
+                        / | \  ~.
+                       /  |  \   ~.
+                      /   |   \    ~
+                     /    |    \
+                    *     |     *
+                          |
+                          |
+                         _|_
+                        |   |
+                        |   |
+                        |___|
+```
 
 **Status: Phase 3 complete.** Engine + CLI implemented and verified.
 
 ## Layout
 
 ```
-rustbot/
+spiderlily/
   Cargo.toml                    workspace (rustbot-core + rustbot-cli)
   ARCHITECTURE.md               Phase 1: pybot extraction (approved)
+  assets/
+    spiderlily.gif              blooming spider lily (README banner)
+    spiderlily-ascii.gif        swaying ASCII-art spider lily (README)
   schemas/
     rule_schema.json            JSON Schema (draft 2020-12) for rule packs
   examples/
@@ -24,6 +60,10 @@ rustbot/
                                 src/normalizer.rs, types in src/lib.rs)
     rustbot-cli/                REPL + --eval batch metrics (src/main.rs)
 ```
+
+> Note: the Rust crates keep their historic `rustbot-core` / `rustbot-cli`
+> names so existing `cargo run -p rustbot-cli` commands keep working.
+> The project brand is **SpiderLily**.
 
 ## Rule packs
 
