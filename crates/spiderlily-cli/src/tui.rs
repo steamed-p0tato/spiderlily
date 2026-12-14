@@ -71,32 +71,6 @@ pub fn parse_slash(input: &str) -> Option<Slash> {
     Some(slash)
 }
 
-/// Hand-drawn spider-lily ASCII art shown at launch.
-const SPIDER_LILY_ART: &[&str] = &[
-    "                   .",
-    "            \\      |      /",
-    "             \\     |     /",
-    "              \\    |    /   .",
-    "               \\   |   /  .",
-    "                \\  |  / .",
-    "  .              \\ | /.              .",
-    "   '.             \\|/             .'",
-    " -----\\-------------(*)-------------/-----",
-    "       '.         /|\\         .'",
-    "  .              / | \\              .",
-    "               /  |  \\",
-    "              *   |   *",
-    "                  |",
-];
-
-/// Spider-lily ASCII art, one [`Line`] per row (crimson, transparent bg).
-pub fn spider_lily_ascii() -> Vec<Line<'static>> {
-    SPIDER_LILY_ART
-        .iter()
-        .map(|row| Line::from(vec![Span::styled(row.to_string(), crimson_bold())]))
-        .collect()
-}
-
 fn crimson_bold() -> Style {
     Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD)
 }
@@ -766,9 +740,6 @@ impl App {
     }
 
     fn push_welcome(&mut self) {
-        for line in spider_lily_ascii() {
-            self.history.push(line);
-        }
         let pack_label = self.pack_label.clone();
         let rule_count = self.engine.rule_count();
         for line in welcome_box(self.version, &pack_label, rule_count, self.load_ms) {
@@ -1056,20 +1027,6 @@ mod tests {
         assert!(text.contains("domain-support"), "label recognizable at 80: {text}");
         assert!(text.contains("(50 rules)"), "rule count kept at 80: {text}");
         assert!(!text.contains("(built-in)"), "qualifier dropped at 80: {text}");
-    }
-
-    #[test]
-    fn spider_lily_ascii_is_clean_monochrome_art() {
-        let art = spider_lily_ascii();
-        assert!(art.len() >= 10, "tall enough to read as a lily");
-        let widths: Vec<usize> = art.iter().map(|l| l.width()).collect();
-        assert!(widths.iter().all(|&w| w <= 60), "fits narrow terminals: {widths:?}");
-        let text: String = art.iter().flat_map(|l| l.spans.iter().map(|s| s.content.as_ref())).collect::<Vec<_>>().join("\n");
-        assert!(text.contains("(*)"), "central bloom:\n{text}");
-        for line in &art {
-            assert_eq!(line.spans.len(), 1, "single crimson span");
-            assert_eq!(line.spans[0].style, crimson_bold());
-        }
     }
 
     #[test]
