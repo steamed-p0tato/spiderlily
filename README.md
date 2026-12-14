@@ -4,8 +4,6 @@
 
 # SpiderLily
 
-*Deterministic Rule-Engine SDK — formerly RustBot.*
-
 A fast, scalable, zero-LLM conversational rule engine in Rust, inspired by
 [`huggingface/pybot`](../pybot) (see [`ARCHITECTURE.md`](ARCHITECTURE.md) for the
 Phase 1 extraction).
