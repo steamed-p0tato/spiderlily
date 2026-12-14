@@ -11,28 +11,53 @@ Phase 1 extraction).
 *Demo GIF made with [gifos](https://github.com/x0rzavi/github-readme-terminal)
 — see [`tools/make_demo.py`](tools/make_demo.py) to regenerate it.*
 
+<p align="center">
+  <img src="assets/spiderlily-ascii.png" alt="spiderlily.jpg rendered as ASCII art" width="660">
+</p>
+
 ```text
-                          .
-                          |
-                     \    |    /
-                      \   |   /     ~
-                       \  |  /    ~
-                        \ | /   .~
-                         \|/  .~
-                   --- ---(*)--- ---
-                         /|\
-                        / | \  ~.
-                       /  |  \   ~.
-                      /   |   \    ~
-                     /    |    \
-                    *     |     *
-                          |
-                          |
-                         _|_
-                        |   |
-                        |   |
-                        |___|
+`                                         ..          ..``.
+                                                        .
+                                       .
+                                                                 .
+                               . c                               '
+                .          '`....,.`  ..'' ....
+              .  ....   .' .        ..`.. ... .. '  ..
+ .                              .^:;           .  '''..
+                                     `j              ...
+                        .~   x^i)?. .^_]
+                     !,,'^`,.'. '|x'''-{            .      .
+               .   .`}1"^'"}i:`_.|\m^,)|1.`. .              ^'  '
+              m   .`l}<_'}[\:'`l+?](^"\tX^":)>.           .`    .'
+ .            + `"'`1();1rtifnjv\"`)I1C\I,l^:\j`.. .             .
+        `   .~..(?,\\~--Cfr_/+`}\\[^-{>)+))?],r0` ^   { .
+    '       .>(^U/<>/+["+(j}+ .;n.^:fO::[+-?l_)v,l`  }.(
+     ^ ^  >  +t}_v+\j(<)x+}I^1tJ"<~<+zlf]>d|n-\_;i^`'[          l
+    .  '.."^]:ut[^l\f+]}Yv-i1\),i"tI\tl!\||v'|/,:`^^'',. .     .
+ { < "  ?._,^"^}u?,xj}"iQ?I'I|/C~",r|}^."1/r-1t"^I?n.'.....  ,
+  ' ~ .] ] '>+|l!jf~[xnw`+{`jj;1\U?_|?`}~];lQli~u..'' :.'.)    !
+    I    >~ .;I//rj/?+I-/(>}1}<<i:{l^~1[.f'.>[>+;|Qt[.:.   .,.
+ ,    ,+``'l>+1?[IX!} `'!?{?]<:<[jI?i~?_tt)_)}|)1>.?>|b I   .l.
+ .   [   ^    . <?-  ,)x(,~<|v+'LY\{>~+;'._" ^{'.)1.^. .'`l..  i
+ .:  " ...',i+::| `;/f("::--{t?UjQ^.^_|u)`.+[^'~'.t"'  >... I
+   .^' ^ .....l"] t~i''i|1`f'_}cu:'.'r!)`:.`1^`|I:";`.>|^
+      ``I+.''. '''`^ i]-1. .,'1fc^^._";]^:':\''`^"'`^...
+    l     "'>``'.``?^`^~il  .^'^}~.'I.^.]  ]^..'...?;:      .:[
+          ';!?''.       .),.   (..  ..`   !
+                               {
+                               O
+           .                  .#               ...
+                              .(
+                           .  ,
+                              _
+                              t
+                              |.   . .
 ```
+
+*ASCII art generated from [`spiderlily.jpg`](spiderlily.jpg) with
+[Ascify-Art](https://github.com/Akascape/Ascify-Art) (default charset, scale
+0.09, 66×36) — see [`tools/ascify_spiderlily.py`](tools/ascify_spiderlily.py) to
+regenerate. Plain text: [`assets/spiderlily-ascii.txt`](assets/spiderlily-ascii.txt).*
 
 **Status: Phase 3 complete.** Engine + CLI implemented and verified.
 
@@ -44,6 +69,8 @@ spiderlily/
   ARCHITECTURE.md               Phase 1: pybot extraction (approved)
   assets/
     demo.gif                    terminal demo (README banner, via gifos)
+    spiderlily-ascii.png        spiderlily.jpg as ASCII art (Ascify-Art)
+    spiderlily-ascii.txt        same art as plain text (README block)
   schemas/
     rule_schema.json            JSON Schema (draft 2020-12) for rule packs
   examples/
