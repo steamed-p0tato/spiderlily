@@ -18,7 +18,7 @@ use ratatui::{
     layout::{Constraint, Layout},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Paragraph},
+    widgets::{Block, BorderType, Borders, Padding, Paragraph},
 };
 use spiderlily_core::{Engine, Response, RulePack, SAFETY_PRIORITY_MIN, SessionMemory};
 
@@ -71,38 +71,75 @@ pub fn parse_slash(input: &str) -> Option<Slash> {
     Some(slash)
 }
 
-/// 3-row block-letter font for the wordmark (`#` = ink).
-fn letter_rows(ch: char) -> [&'static str; 3] {
-    match ch {
-        'S' => [" ##", "#..", "##."],
-        'P' => ["##.", "##.", "#.."],
-        'I' => ["###", ".#.", "###"],
-        'D' => ["##.", "#.#", "##."],
-        'E' => ["###", "#..", "###"],
-        'R' => ["##.", "#.#", "#.#"],
-        'L' => ["#..", "#..", "###"],
-        'Y' => ["#.#", ".#.", ".#."],
-        _ => ["...", "...", "..."],
-    }
+fn crimson_bold() -> Style {
+    Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD)
 }
 
-/// Stylized `SPIDERLILY` wordmark, one [`Line`] per row.
-pub fn wordmark() -> Vec<Line<'static>> {
-    let word = "SPIDERLILY";
-    let style = Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD);
-    (0..3)
-        .map(|row| {
-            let mut spans = Vec::new();
-            for (i, ch) in word.chars().enumerate() {
-                if i > 0 {
-                    spans.push(Span::raw(" "));
-                }
-                let glyphs: String = letter_rows(ch)[row].chars().map(|c| if c == '#' { '#' } else { ' ' }).collect();
-                spans.push(Span::styled(glyphs, style));
-            }
-            Line::from(spans)
-        })
-        .collect()
+fn bold_white() -> Style {
+    Style::default().fg(Color::White).add_modifier(Modifier::BOLD)
+}
+
+/// Inner content width of the welcome box.
+pub const WELCOME_INNER: usize = 44;
+
+/// Shorten a pack label to `max_chars` display cells: drops a trailing
+/// ` (...)` qualifier first, then hard-truncates with `…`.
+pub fn short_pack_label(label: &str, max_chars: usize) -> String {
+    if label.chars().count() <= max_chars {
+        return label.to_string();
+    }
+    if let Some((base, _)) = label.split_once(" (") {
+        if base.chars().count() <= max_chars {
+            return base.to_string();
+        }
+    }
+    if max_chars == 0 {
+        return String::new();
+    }
+    let mut s: String = label.chars().take(max_chars.saturating_sub(1)).collect();
+    s.push('…');
+    s
+}
+
+fn pad_to(text: &str, width: usize) -> String {
+    let mut s = text.to_string();
+    let w: usize = text.chars().count();
+    if w < width {
+        s.push_str(&" ".repeat(width - w));
+    }
+    s
+}
+
+/// Rounded welcome box with crimson title, pack info, rule count and load
+/// time, followed by one blank line separating it from the chat.
+pub fn welcome_box(version: &str, pack_label: &str, rule_count: usize, load_ms: f64) -> Vec<Line<'static>> {
+    const IN: usize = WELCOME_INNER;
+    let ver = format!(" v{version}");
+    let title_len = "SPIDERLILY".chars().count() + ver.chars().count();
+    let dashes = (IN + 2).saturating_sub(3 + title_len + 1 + 1);
+    let mut lines = vec![Line::from(vec![
+        Span::styled("╭─ ".to_string(), dim()),
+        Span::styled("SPIDERLILY".to_string(), crimson_bold()),
+        Span::styled(ver, dim()),
+        Span::styled(format!(" {}╮", "─".repeat(dashes)), dim()),
+    ])];
+    let label = short_pack_label(pack_label, IN.saturating_sub(" pack: ".len()));
+    for body in [
+        format!(" pack: {label}"),
+        format!(" {rule_count} rules · loaded in {load_ms:.1} ms"),
+    ] {
+        lines.push(Line::from(vec![
+            Span::styled("│".to_string(), dim()),
+            Span::styled(pad_to(&body, IN), dim()),
+            Span::styled("│".to_string(), dim()),
+        ]));
+    }
+    lines.push(Line::from(vec![Span::styled(
+        format!("╰{}╯", "─".repeat(IN)),
+        dim(),
+    )]));
+    lines.push(Line::from(""));
+    lines
 }
 
 /// Human latency: `2µs`, `34µs`, `1.2ms`.
@@ -118,22 +155,22 @@ pub fn fmt_latency(us: u128) -> String {
 pub fn pill_line(resp: &Response, priority: Option<i32>) -> Line<'static> {
     let lat = fmt_latency(resp.latency_us);
     if resp.escalate {
-        return Line::from(vec![Span::styled(
-            format!("  ○ escalated · {lat} · below threshold"),
-            Style::default().fg(Color::Yellow),
-        )]);
+        return Line::from(vec![
+            Span::styled("  ○ ".to_string(), Style::default().fg(Color::Yellow)),
+            Span::styled(format!("escalated · {lat} · below threshold"), dim()),
+        ]);
     }
     let rule = resp.rule_id.as_deref().unwrap_or("-");
     if priority.is_some_and(|p| p >= SAFETY_PRIORITY_MIN) {
-        Line::from(vec![Span::styled(
-            format!("  ▲ {rule} · {lat} · SAFETY"),
-            Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD),
-        )])
+        Line::from(vec![
+            Span::styled("  ▲ ".to_string(), crimson_bold()),
+            Span::styled(format!("{rule} · {lat} · SAFETY"), dim()),
+        ])
     } else {
-        Line::from(vec![Span::styled(
-            format!("  ● {rule} · {lat} · conf {:.2}", resp.confidence),
-            Style::default().fg(Color::Green),
-        )])
+        Line::from(vec![
+            Span::styled("  ● ".to_string(), Style::default().fg(Color::Green)),
+            Span::styled(format!("{rule} · {lat} · conf {:.2}", resp.confidence), dim()),
+        ])
     }
 }
 
@@ -248,11 +285,6 @@ fn unicode_width(ch: char) -> usize {
     }
 }
 
-/// Left half of the footer status bar.
-pub fn status_left(pack_label: &str, rule_count: usize, threshold: f32) -> String {
-    format!("pack: {pack_label} ({rule_count} rules) │ threshold: {threshold:.2}")
-}
-
 /// Right half of the footer status bar (`p50_us=None` before the first turn).
 pub fn status_right(turns: usize, escalated: usize, slots: usize, p50_us: Option<u128>) -> String {
     let p50 = match p50_us {
@@ -260,6 +292,71 @@ pub fn status_right(turns: usize, escalated: usize, slots: usize, p50_us: Option
         None => "—".to_string(),
     };
     format!("turns: {turns} │ escalated: {escalated} │ slots: {slots} │ p50: {p50}")
+}
+
+/// Display width in terminal cells (our chrome is all width-1 glyphs).
+fn dw(s: &str) -> usize {
+    s.chars().map(unicode_width).sum()
+}
+
+fn truncate_end(s: &str, max_w: usize) -> String {
+    if dw(s) <= max_w {
+        return s.to_string();
+    }
+    if max_w == 0 {
+        return String::new();
+    }
+    let mut out: String = s.chars().take(max_w.saturating_sub(1)).collect();
+    out.push('\u{2026}');
+    out
+}
+
+/// Full footer line, right-aligned within `width` cells. Degrades in tiers
+/// on narrow terminals (label qualifier, then threshold segment, then the
+/// label itself) so the stats half is never clipped.
+#[allow(clippy::too_many_arguments)]
+pub fn footer_line(
+    pack_label: &str,
+    rule_count: usize,
+    threshold: f32,
+    turns: usize,
+    escalated: usize,
+    slots: usize,
+    p50_us: Option<u128>,
+    width: usize,
+) -> Line<'static> {
+    let mut right = status_right(turns, escalated, slots, p50_us);
+    if dw(&right) > width {
+        right = truncate_end(&right, width);
+    }
+    let right_w = dw(&right);
+    let avail = width.saturating_sub(right_w + 1);
+    let thr = format!("{threshold:.2}");
+    let base = pack_label.split_once(" (").map(|(b, _)| b).unwrap_or(pack_label);
+    let tiers = [
+        format!("pack: {pack_label} ({rule_count} rules) \u{2502} threshold: {thr}"),
+        format!("pack: {base} ({rule_count} rules) \u{2502} threshold: {thr}"),
+        format!("pack: {base} ({rule_count} rules)"),
+    ];
+    let mut left = String::new();
+    for cand in tiers {
+        if dw(&cand) <= avail {
+            left = cand;
+            break;
+        }
+    }
+    if left.is_empty() {
+        let fixed = format!("pack:  ({rule_count} rules)").len();
+        let lbl = short_pack_label(pack_label, avail.saturating_sub(fixed).clamp(1, 64));
+        left = truncate_end(&format!("pack: {lbl} ({rule_count} rules)"), avail);
+    }
+    let left_w = dw(&left);
+    let gap = width.saturating_sub(left_w + right_w);
+    Line::from(vec![
+        Span::styled(left, dim()),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(right, dim()),
+    ])
 }
 
 const KNOWN_COMMANDS: &[&str] = &["help", "reset", "slots", "rules", "threshold", "load", "exit"];
@@ -440,15 +537,15 @@ impl App {
         self.cmd_history.push(text.clone());
         if let Some(cmd) = parse_slash(&text) {
             self.push(Line::from(vec![
-                Span::styled("❯ ".to_string(), Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD)),
-                Span::styled(text, Style::default().fg(WARM_WHITE)),
+                Span::styled("❯ ".to_string(), crimson_bold()),
+                Span::styled(text, bold_white()),
             ]));
             self.handle_slash(cmd);
             return;
         }
         self.push(Line::from(vec![
-            Span::styled("❯ ".to_string(), Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD)),
-            Span::styled(text.clone(), Style::default().fg(WARM_WHITE)),
+            Span::styled("❯ ".to_string(), crimson_bold()),
+            Span::styled(text.clone(), bold_white()),
         ]));
         let resp = self.engine.respond(&mut self.session, &text);
         self.turns += 1;
@@ -460,7 +557,7 @@ impl App {
         match &resp.reply {
             Some(reply) => self.push(Line::from(vec![Span::styled(
                 format!("  {reply}"),
-                Style::default().fg(WARM_WHITE),
+                Style::default().fg(Color::Reset),
             )])),
             None => self.push(Line::from(vec![Span::styled(
                 "  (escalated: no confident rule matched)".to_string(),
@@ -468,6 +565,7 @@ impl App {
             )])),
         }
         self.push(pill_line(&resp, priority));
+        self.push(Line::from(""));
     }
 
     fn rebuild_engine(&mut self, json: &str, label: String) -> Result<usize, String> {
@@ -642,19 +740,11 @@ impl App {
     }
 
     fn push_welcome(&mut self) {
-        for line in wordmark() {
+        let pack_label = self.pack_label.clone();
+        let rule_count = self.engine.rule_count();
+        for line in welcome_box(self.version, &pack_label, rule_count, self.load_ms) {
             self.history.push(line);
         }
-        self.push(Line::from(vec![Span::styled(
-            format!(
-                "v{} · pack {} · {} rules · loaded in {:.1} ms",
-                self.version,
-                self.pack_label,
-                self.engine.rule_count(),
-                self.load_ms
-            ),
-            dim(),
-        )]));
         self.push_dim("Type /help for commands · PgUp/PgDn or mouse wheel to scroll");
     }
 
@@ -743,8 +833,10 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
     ])
     .split(area);
 
-    // Chat viewport.
-    let view_w = chunks[0].width as usize;
+    // Chat viewport (2 columns of side margin so text never touches the edge).
+    let chat_block = Block::default().padding(Padding::horizontal(2));
+    let chat_inner = chat_block.inner(chunks[0]);
+    let view_w = chat_inner.width as usize;
     let view_h = chunks[0].height as usize;
     let wrapped = app.wrapped_history(view_w);
     app.last_wrapped_len = wrapped.len();
@@ -752,11 +844,12 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
     let start = wrapped.len().saturating_sub(view_h + app.scroll);
     let end = (start + view_h).min(wrapped.len());
     let visible = if start < end { wrapped[start..end].to_vec() } else { Vec::new() };
-    frame.render_widget(Paragraph::new(visible), chunks[0]);
+    frame.render_widget(Paragraph::new(visible).block(chat_block), chunks[0]);
 
     // Input box (rounded, no background fill).
     let box_block = Block::default()
         .borders(Borders::ALL)
+        .padding(Padding::horizontal(1))
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(Color::DarkGray))
         .title(Span::styled(" lily ", dim()));
@@ -780,8 +873,8 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
     let visible_input: String = chars[win_start..].iter().collect();
     let cursor_cells: usize = chars[win_start..app.cursor].iter().map(|c| unicode_width(*c)).sum();
     let line = Line::from(vec![
-        Span::styled(prompt.to_string(), Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD)),
-        Span::styled(visible_input, Style::default().fg(WARM_WHITE)),
+        Span::styled(prompt.to_string(), crimson_bold()),
+        Span::styled(visible_input, bold_white()),
     ]);
     frame.render_widget(Paragraph::new(line), inner);
     frame.set_cursor_position((inner.x + (prompt_w + cursor_cells) as u16, inner.y));
@@ -799,17 +892,20 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
         frame.render_widget(Paragraph::new(Line::from("")), chunks[2]);
     }
 
-    // Status bar.
-    let left = status_left(&app.pack_label, app.engine.rule_count(), app.engine.threshold());
-    let right = status_right(app.turns, app.escalated, app.session.slots.len(), app.p50());
-    let total_w = chunks[3].width as usize;
-    let gap = total_w.saturating_sub(Line::from(left.clone()).width() + Line::from(right.clone()).width());
-    let status = Line::from(vec![
-        Span::styled(left, dim()),
-        Span::raw(" ".repeat(gap)),
-        Span::styled(right, dim()),
-    ]);
-    frame.render_widget(Paragraph::new(status), chunks[3]);
+    // Status bar (2 columns of side margin, stats right-aligned).
+    let status_block = Block::default().padding(Padding::horizontal(2));
+    let status_inner = status_block.inner(chunks[3]);
+    let status = footer_line(
+        &app.pack_label,
+        app.engine.rule_count(),
+        app.engine.threshold(),
+        app.turns,
+        app.escalated,
+        app.session.slots.len(),
+        app.p50(),
+        status_inner.width as usize,
+    );
+    frame.render_widget(Paragraph::new(status).block(status_block), chunks[3]);
 }
 
 /// Launch the interactive TUI. Returns the process exit code.
@@ -878,7 +974,7 @@ mod tests {
     fn test_engine() -> Engine {
         Engine::from_pack_json(
             r#"{"rules":[
-              {"id":"greeting.hello","domain":"greeting","responses":["hi"]},
+              {"id":"greeting.hello","domain":"greeting","triggers":{"keywords":["hello"]},"responses":["hi"]},
               {"id":"safety.fraud","domain":"safety","priority":9600,"responses":["stop"]}
             ]}"#,
         )
@@ -891,13 +987,46 @@ mod tests {
     }
 
     #[test]
-    fn wordmark_rows_share_width() {
-        let rows = wordmark();
-        assert_eq!(rows.len(), 3);
-        let widths: Vec<usize> = rows.iter().map(|l| l.width()).collect();
-        assert_eq!(widths[0], widths[1]);
-        assert_eq!(widths[1], widths[2]);
-        assert!(widths[0] > 20, "wordmark should be compact but visible");
+    fn welcome_box_is_aligned() {
+        let rows = welcome_box("0.1.0", "domain-support-50 (built-in)", 50, 2.0);
+        assert_eq!(rows.len(), 5, "box + blank separator line");
+        let widths: Vec<usize> = rows.iter().take(4).map(|l| l.width()).collect();
+        assert_eq!(widths[0], WELCOME_INNER + 2);
+        assert_eq!(widths, vec![widths[0]; 4]);
+        let title: String = rows[0].spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(title.contains("SPIDERLILY v0.1.0"), "{title}");
+        assert!(title.starts_with("╭─ ") && title.ends_with('╮'));
+        assert!(rows[4].spans.is_empty(), "blank separator line");
+    }
+
+    #[test]
+    fn short_pack_label_abbreviates_gracefully() {
+        assert_eq!(short_pack_label("domain-support-50 (built-in)", 40), "domain-support-50 (built-in)");
+        assert_eq!(short_pack_label("domain-support-50 (built-in)", 24), "domain-support-50");
+        assert_eq!(short_pack_label("domain-support-50 (built-in)", 10), "domain-su…");
+        assert_eq!(short_pack_label("abc", 0), "");
+    }
+
+    #[test]
+    fn footer_line_never_clips() {
+        for width in [20usize, 40, 45, 60, 80, 100, 120, 200] {
+            let line = footer_line("domain-support-50 (built-in)", 50, 0.5, 4, 1, 2, Some(3), width);
+            assert!(line.width() <= width, "width {width}: {}", line.width());
+        }
+        for width in [45usize, 60, 80, 100, 120, 200] {
+            let line = footer_line("domain-support-50 (built-in)", 50, 0.5, 4, 1, 2, Some(3), width);
+            let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+            assert!(text.contains("turns: 4"), "stats intact at {width}: {text}");
+            assert!(text.contains("p50: 3µs"), "p50 intact at {width}: {text}");
+        }
+        let wide = footer_line("domain-support-50 (built-in)", 50, 0.5, 4, 1, 2, Some(3), 200);
+        let text: String = wide.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(text.contains("pack: domain-support-50 (built-in) (50 rules) │ threshold: 0.50"), "{text}");
+        let mid = footer_line("domain-support-50 (built-in)", 50, 0.5, 4, 1, 2, Some(3), 80);
+        let text: String = mid.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(text.contains("domain-support"), "label recognizable at 80: {text}");
+        assert!(text.contains("(50 rules)"), "rule count kept at 80: {text}");
+        assert!(!text.contains("(built-in)"), "qualifier dropped at 80: {text}");
     }
 
     #[test]
@@ -922,18 +1051,78 @@ mod tests {
     }
 
     #[test]
-    fn pills_match_spec() {
+    fn pills_match_spec_text() {
+        let joined = |line: Line<'_>| line.spans.iter().map(|s| s.content.as_ref().to_string()).collect::<String>();
         let esc = Response { reply: None, confidence: 0.0, rule_id: None, escalate: true, latency_us: 18 };
-        let text: String = pill_line(&esc, None).spans.iter().map(|s| s.content.as_ref()).collect();
-        assert_eq!(text, "  ○ escalated · 18µs · below threshold");
-
+        assert_eq!(joined(pill_line(&esc, None)), "  ○ escalated · 18µs · below threshold");
         let matched = Response { reply: Some("hi".into()), confidence: 0.94, rule_id: Some("greeting.hello".into()), escalate: false, latency_us: 2 };
-        let text: String = pill_line(&matched, Some(300)).spans.iter().map(|s| s.content.as_ref()).collect();
-        assert_eq!(text, "  ● greeting.hello · 2µs · conf 0.94");
+        assert_eq!(joined(pill_line(&matched, Some(300))), "  ● greeting.hello · 2µs · conf 0.94");
+        let safety = Response { reply: Some("stop".into()), confidence: 1.0, rule_id: Some("safety.fraud".into()), escalate: false, latency_us: 3 };
+        assert_eq!(joined(pill_line(&safety, Some(9600))), "  ▲ safety.fraud · 3µs · SAFETY");
+    }
+
+    #[test]
+    fn pills_keep_colored_icon_dim_rest() {
+        let matched = Response { reply: Some("hi".into()), confidence: 0.94, rule_id: Some("greeting.hello".into()), escalate: false, latency_us: 2 };
+        let line = pill_line(&matched, Some(300));
+        assert_eq!(line.spans.len(), 2);
+        assert_eq!(line.spans[0].content.as_ref(), "  ● ");
+        assert_eq!(line.spans[0].style.fg, Some(Color::Green));
+        assert_eq!(line.spans[1].style.fg, Some(Color::DarkGray));
 
         let safety = Response { reply: Some("stop".into()), confidence: 1.0, rule_id: Some("safety.fraud".into()), escalate: false, latency_us: 3 };
-        let text: String = pill_line(&safety, Some(9600)).spans.iter().map(|s| s.content.as_ref()).collect();
-        assert_eq!(text, "  ▲ safety.fraud · 3µs · SAFETY");
+        let line = pill_line(&safety, Some(9600));
+        assert_eq!(line.spans[0].content.as_ref(), "  ▲ ");
+        assert_eq!(line.spans[0].style.fg, Some(CRIMSON));
+
+        let esc = Response { reply: None, confidence: 0.0, rule_id: None, escalate: true, latency_us: 18 };
+        let line = pill_line(&esc, None);
+        assert_eq!(line.spans[0].content.as_ref(), "  ○ ");
+        assert_eq!(line.spans[0].style.fg, Some(Color::Yellow));
+    }
+
+    /// Render the whole TUI off-screen and assert every row fits the width.
+    fn render_rows(width: u16, height: u16) -> Vec<String> {
+        use ratatui::{Terminal, backend::TestBackend};
+        let mut app = test_app();
+        app.push_welcome();
+        app.input = "hello".into();
+        app.cursor = 5;
+        app.submit();
+        let mut term = Terminal::new(TestBackend::new(width, height)).unwrap();
+        term.draw(|f| draw(f, &mut app)).unwrap();
+        let buf = term.backend().buffer().clone();
+        (0..height)
+            .map(|y| (0..width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
+            .collect()
+    }
+
+    fn row_width(row: &str) -> usize {
+        Line::from(row).width()
+    }
+
+    #[test]
+    fn layout_fits_80_col() {
+        let rows = render_rows(80, 24);
+        assert_eq!(rows.len(), 24);
+        for (i, row) in rows.iter().enumerate() {
+            assert!(row_width(row) <= 80, "row {i} overflows: {row:?}");
+        }
+        let screen = rows.join("\n");
+        assert!(screen.contains("SPIDERLILY"), "welcome box rendered");
+        assert!(screen.contains("●"), "metadata pill rendered");
+        assert!(screen.contains("turns: 1"), "status bar rendered");
+    }
+
+    #[test]
+    fn layout_fits_120_col() {
+        let rows = render_rows(120, 30);
+        assert_eq!(rows.len(), 30);
+        for (i, row) in rows.iter().enumerate() {
+            assert!(row_width(row) <= 120, "row {i} overflows");
+        }
+        let screen = rows.join("\n");
+        assert!(screen.contains("pack: test-pack"), "full pack label at 120 cols");
     }
 
     #[test]
@@ -945,7 +1134,6 @@ mod tests {
 
     #[test]
     fn status_halves_format() {
-        assert_eq!(status_left("demo (built-in)", 50, 0.5), "pack: demo (built-in) (50 rules) │ threshold: 0.50");
         assert_eq!(status_right(4, 1, 2, Some(3)), "turns: 4 │ escalated: 1 │ slots: 2 │ p50: 3µs");
         assert!(status_right(0, 0, 0, None).ends_with("p50: —"));
     }
