@@ -26,8 +26,9 @@ irm https://raw.githubusercontent.com/steamed-p0tato/spiderlily/main/install.ps1
 If the install dir isn't on your `PATH` yet (`~/.local/bin` on Unix,
 `%LOCALAPPDATA%\spiderlily\bin` on Windows — the installer tells you and, on
 Windows, updates it for you), add it and restart your terminal, then run
-`lily` anywhere. Prefer building from source? See [Usage](#usage) below
-(`cargo run -p spiderlily-cli --bin lily`).
+`lily` anywhere — that launches the interactive TUI (type a message and hit
+Enter; `/help` lists commands, `/exit` quits). Prefer building from source?
+See [Usage](#usage) below (`cargo run -p spiderlily-cli --bin lily`).
 
 ## Layout
 
