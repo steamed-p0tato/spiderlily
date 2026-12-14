@@ -1,0 +1,1041 @@
+//! Claude Code-style interactive terminal UI (ratatui + crossterm).
+//!
+//! Terminal-native: no background colors are set anywhere, so the TUI
+//! inherits the user's terminal theme. Accents are crimson (`#E63946`),
+//! text is warm white, and chrome is dim dark-gray.
+
+use std::io::{self, Stdout};
+use std::time::Instant;
+
+use crossterm::{
+    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyModifiers, MouseEventKind},
+    execute,
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+};
+use ratatui::{
+    Terminal,
+    backend::CrosstermBackend,
+    layout::{Constraint, Layout},
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+    widgets::{Block, BorderType, Borders, Paragraph},
+};
+use spiderlily_core::{Engine, Response, RulePack, SAFETY_PRIORITY_MIN, SessionMemory};
+
+/// Crimson spider-lily accent (`#E63946`).
+pub const CRIMSON: Color = Color::Rgb(230, 57, 70);
+/// Warm white body text.
+pub const WARM_WHITE: Color = Color::Rgb(237, 239, 240);
+
+fn dim() -> Style {
+    Style::default().fg(Color::DarkGray)
+}
+
+/// Pack the TUI session was started (or reloaded) with.
+#[derive(Debug, Clone)]
+pub struct PackMeta {
+    pub label: String,
+    pub json: String,
+}
+
+/// Slash command parsed from a `/…` input line.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Slash {
+    Help,
+    Reset,
+    Slots,
+    Rules(Option<String>),
+    Threshold(String),
+    Load(String),
+    Exit,
+    Unknown(String),
+}
+
+/// Parse a `/command [args]` line. Returns `None` for non-slash input.
+pub fn parse_slash(input: &str) -> Option<Slash> {
+    let rest = input.strip_prefix('/')?;
+    let mut parts = rest.splitn(2, char::is_whitespace);
+    let cmd = parts.next().unwrap_or("").to_ascii_lowercase();
+    let arg = parts.next().unwrap_or("").trim().to_string();
+    let slash = match cmd.as_str() {
+        "help" => Slash::Help,
+        "reset" => Slash::Reset,
+        "slots" => Slash::Slots,
+        "exit" | "quit" | "bye" => Slash::Exit,
+        "rules" => Slash::Rules(if arg.is_empty() { None } else { Some(arg) }),
+        "threshold" => Slash::Threshold(arg),
+        "load" => Slash::Load(arg),
+        "" => Slash::Unknown(String::new()),
+        other => Slash::Unknown(other.to_string()),
+    };
+    Some(slash)
+}
+
+/// 3-row block-letter font for the wordmark (`#` = ink).
+fn letter_rows(ch: char) -> [&'static str; 3] {
+    match ch {
+        'S' => [" ##", "#..", "##."],
+        'P' => ["##.", "##.", "#.."],
+        'I' => ["###", ".#.", "###"],
+        'D' => ["##.", "#.#", "##."],
+        'E' => ["###", "#..", "###"],
+        'R' => ["##.", "#.#", "#.#"],
+        'L' => ["#..", "#..", "###"],
+        'Y' => ["#.#", ".#.", ".#."],
+        _ => ["...", "...", "..."],
+    }
+}
+
+/// Stylized `SPIDERLILY` wordmark, one [`Line`] per row.
+pub fn wordmark() -> Vec<Line<'static>> {
+    let word = "SPIDERLILY";
+    let style = Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD);
+    (0..3)
+        .map(|row| {
+            let mut spans = Vec::new();
+            for (i, ch) in word.chars().enumerate() {
+                if i > 0 {
+                    spans.push(Span::raw(" "));
+                }
+                let glyphs: String = letter_rows(ch)[row].chars().map(|c| if c == '#' { '#' } else { ' ' }).collect();
+                spans.push(Span::styled(glyphs, style));
+            }
+            Line::from(spans)
+        })
+        .collect()
+}
+
+/// Human latency: `2µs`, `34µs`, `1.2ms`.
+pub fn fmt_latency(us: u128) -> String {
+    if us >= 1000 {
+        format!("{:.1}ms", us as f64 / 1000.0)
+    } else {
+        format!("{us}µs")
+    }
+}
+
+/// Dimmed metadata pill rendered under each bot reply.
+pub fn pill_line(resp: &Response, priority: Option<i32>) -> Line<'static> {
+    let lat = fmt_latency(resp.latency_us);
+    if resp.escalate {
+        return Line::from(vec![Span::styled(
+            format!("  ○ escalated · {lat} · below threshold"),
+            Style::default().fg(Color::Yellow),
+        )]);
+    }
+    let rule = resp.rule_id.as_deref().unwrap_or("-");
+    if priority.is_some_and(|p| p >= SAFETY_PRIORITY_MIN) {
+        Line::from(vec![Span::styled(
+            format!("  ▲ {rule} · {lat} · SAFETY"),
+            Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD),
+        )])
+    } else {
+        Line::from(vec![Span::styled(
+            format!("  ● {rule} · {lat} · conf {:.2}", resp.confidence),
+            Style::default().fg(Color::Green),
+        )])
+    }
+}
+
+/// Word-wrap a [`Line`] to `width` display cells, preserving span styles.
+/// Overlong words are hard-split. Never returns an empty vec.
+pub fn wrap_line(line: &Line, width: usize) -> Vec<Line<'static>> {
+    if width == 0 {
+        return vec![Line::from("")];
+    }
+    // Flatten into (char, style) runs.
+    let mut chars: Vec<(char, Style)> = Vec::new();
+    for span in &line.spans {
+        for ch in span.content.chars() {
+            chars.push((ch, span.style));
+        }
+    }
+    if chars.is_empty() {
+        return vec![Line::from("")];
+    }
+    let cell_width = |ch: char| {
+        if ch == '\u{276F}' || ch == '\u{25CF}' || ch == '\u{25CB}' || ch == '\u{25B2}' || ch == '\u{25CB}' {
+            1
+        } else {
+            unicode_width(ch)
+        }
+    };
+    let mut out: Vec<Line<'static>> = Vec::new();
+    let mut cur: Vec<(char, Style)> = Vec::new();
+    let mut cur_w = 0usize;
+    let mut idx = 0;
+    while idx < chars.len() {
+        // Find next word (or whitespace run) starting at idx.
+        let mut end = idx;
+        if chars[idx].0 == ' ' {
+            while end < chars.len() && chars[end].0 == ' ' {
+                end += 1;
+            }
+        } else {
+            while end < chars.len() && chars[end].0 != ' ' {
+                end += 1;
+            }
+        }
+        let word = &chars[idx..end];
+        let word_w: usize = word.iter().map(|(c, _)| cell_width(*c)).sum();
+        if cur_w + word_w <= width || cur.is_empty() {
+            // Fits (or line is empty: take at least a slice of the word).
+            if cur_w + word_w <= width {
+                cur.extend_from_slice(word);
+                cur_w += word_w;
+                idx = end;
+            } else {
+                // Single overlong word: hard-split to fill the line.
+                let mut take = 0;
+                let mut w = 0;
+                while take < word.len() && w + cell_width(word[take].0) <= width {
+                    w += cell_width(word[take].0);
+                    take += 1;
+                }
+                let take = take.max(1);
+                cur.extend_from_slice(&word[..take]);
+                cur_w += word.iter().take(take).map(|(c, _)| cell_width(*c)).sum::<usize>();
+                idx += take;
+            }
+        } else {
+            out.push(runs_to_line(&cur));
+            cur = Vec::new();
+            cur_w = 0;
+            // Skip leading spaces on continuation lines.
+            if chars[idx].0 == ' ' {
+                idx = end;
+            }
+        }
+    }
+    out.push(runs_to_line(&cur));
+    out
+}
+
+fn runs_to_line(runs: &[(char, Style)]) -> Line<'static> {
+    let mut spans: Vec<Span<'static>> = Vec::new();
+    for (ch, style) in runs {
+        let s = ch.to_string();
+        match spans.last_mut() {
+            Some(last) if last.style == *style => {
+                let mut content = std::mem::take(&mut last.content).into_owned();
+                content.push_str(&s);
+                last.content = content.into();
+            }
+            _ => spans.push(Span::styled(s, *style)),
+        }
+    }
+    Line::from(spans)
+}
+
+/// Display-cell width of one char (CJK wide chars count 2).
+fn unicode_width(ch: char) -> usize {
+    let cp = ch as u32;
+    if (0x1100..=0x115F).contains(&cp)
+        || (0x2E80..=0x303E).contains(&cp)
+        || (0x3041..=0x33FF).contains(&cp)
+        || (0x3400..=0x4DBF).contains(&cp)
+        || (0x4E00..=0xA4CF).contains(&cp)
+        || (0xAC00..=0xD7AF).contains(&cp)
+        || (0xF900..=0xFAFF).contains(&cp)
+        || (0xFE30..=0xFE4F).contains(&cp)
+        || (0xFF00..=0xFF60).contains(&cp)
+        || (0xFFE0..=0xFFE6).contains(&cp)
+        || (0x20000..=0x3FFFD).contains(&cp)
+    {
+        2
+    } else {
+        1
+    }
+}
+
+/// Left half of the footer status bar.
+pub fn status_left(pack_label: &str, rule_count: usize, threshold: f32) -> String {
+    format!("pack: {pack_label} ({rule_count} rules) │ threshold: {threshold:.2}")
+}
+
+/// Right half of the footer status bar (`p50_us=None` before the first turn).
+pub fn status_right(turns: usize, escalated: usize, slots: usize, p50_us: Option<u128>) -> String {
+    let p50 = match p50_us {
+        Some(us) => fmt_latency(us),
+        None => "—".to_string(),
+    };
+    format!("turns: {turns} │ escalated: {escalated} │ slots: {slots} │ p50: {p50}")
+}
+
+const KNOWN_COMMANDS: &[&str] = &["help", "reset", "slots", "rules", "threshold", "load", "exit"];
+
+/// Slash-command completions for the hint line.
+pub fn slash_hints(input: &str) -> Vec<&'static str> {
+    let prefix = input.strip_prefix('/').unwrap_or(input);
+    KNOWN_COMMANDS.iter().filter(|c| c.starts_with(prefix)).copied().collect()
+}
+
+pub struct App {
+    engine: Engine,
+    seed: Option<u64>,
+    pack_label: String,
+    pack_json: String,
+    rule_index: Vec<(String, String)>,
+    session: SessionMemory,
+    history: Vec<Line<'static>>,
+    scroll: usize,
+    input: String,
+    cursor: usize, // char index into `input`
+    cmd_history: Vec<String>,
+    hist_idx: Option<usize>,
+    draft: String,
+    latencies: Vec<u128>,
+    turns: usize,
+    escalated: usize,
+    exit_requested: bool,
+    version: &'static str,
+    load_ms: f64,
+    last_wrapped_len: usize,
+    last_view_h: usize,
+}
+
+impl App {
+    pub fn new(
+        engine: Engine,
+        seed: Option<u64>,
+        pack_label: String,
+        pack_json: String,
+        version: &'static str,
+        load_ms: f64,
+    ) -> Self {
+        let rule_index = serde_json::from_str::<RulePack>(&pack_json)
+            .map(|p| p.rules.into_iter().map(|r| (r.id, r.domain)).collect())
+            .unwrap_or_default();
+        Self {
+            engine,
+            seed,
+            pack_label,
+            pack_json,
+            rule_index,
+            session: SessionMemory::new(),
+            history: Vec::new(),
+            scroll: 0,
+            input: String::new(),
+            cursor: 0,
+            cmd_history: Vec::new(),
+            hist_idx: None,
+            draft: String::new(),
+            latencies: Vec::new(),
+            turns: 0,
+            escalated: 0,
+            exit_requested: false,
+            version,
+            load_ms,
+            last_wrapped_len: 0,
+            last_view_h: 0,
+        }
+    }
+
+    fn push(&mut self, line: Line<'static>) {
+        self.push_all(vec![line]);
+    }
+
+    fn push_all(&mut self, lines: Vec<Line<'static>>) {
+        let n = lines.len();
+        self.history.extend(lines);
+        if self.history.len() > 5000 {
+            let drop = self.history.len() - 5000;
+            self.history.drain(..drop);
+            self.scroll = self.scroll.saturating_sub(drop);
+        }
+        if self.scroll > 0 {
+            self.scroll += n; // hold reading position
+        }
+    }
+
+    fn push_dim(&mut self, text: &str) {
+        self.push(Line::from(vec![Span::styled(text.to_string(), dim())]));
+    }
+
+    pub(crate) fn insert_char(&mut self, ch: char) {
+        let byte: usize = self.input.chars().take(self.cursor).map(|c| c.len_utf8()).sum();
+        self.input.insert(byte, ch);
+        self.cursor += 1;
+    }
+
+    pub(crate) fn backspace(&mut self) {
+        if self.cursor == 0 {
+            return;
+        }
+        let byte: usize = self.input.chars().take(self.cursor - 1).map(|c| c.len_utf8()).sum();
+        let len = self.input[byte..].chars().next().map(|c| c.len_utf8()).unwrap_or(0);
+        self.input.drain(byte..byte + len);
+        self.cursor -= 1;
+    }
+
+    pub(crate) fn delete_char(&mut self) {
+        let byte: usize = self.input.chars().take(self.cursor).map(|c| c.len_utf8()).sum();
+        let len = self.input[byte..].chars().next().map(|c| c.len_utf8()).unwrap_or(0);
+        if len > 0 {
+            self.input.drain(byte..byte + len);
+        }
+    }
+
+    pub(crate) fn move_left(&mut self) {
+        self.cursor = self.cursor.saturating_sub(1);
+    }
+
+    pub(crate) fn move_right(&mut self) {
+        let n = self.input.chars().count();
+        if self.cursor < n {
+            self.cursor += 1;
+        }
+    }
+
+    pub(crate) fn move_home(&mut self) {
+        self.cursor = 0;
+    }
+
+    pub(crate) fn move_end(&mut self) {
+        self.cursor = self.input.chars().count();
+    }
+
+    pub(crate) fn history_prev(&mut self) {
+        if self.cmd_history.is_empty() {
+            return;
+        }
+        match self.hist_idx {
+            None => {
+                self.draft = self.input.clone();
+                self.hist_idx = Some(self.cmd_history.len() - 1);
+            }
+            Some(0) => {}
+            Some(i) => self.hist_idx = Some(i - 1),
+        }
+        if let Some(i) = self.hist_idx {
+            self.input = self.cmd_history[i].clone();
+            self.move_end();
+        }
+    }
+
+    pub(crate) fn history_next(&mut self) {
+        match self.hist_idx {
+            None => {}
+            Some(i) if i + 1 >= self.cmd_history.len() => {
+                self.hist_idx = None;
+                self.input = std::mem::take(&mut self.draft);
+                self.move_end();
+            }
+            Some(i) => {
+                self.hist_idx = Some(i + 1);
+                self.input = self.cmd_history[i + 1].clone();
+                self.move_end();
+            }
+        }
+    }
+
+    fn submit(&mut self) {
+        let text = std::mem::take(&mut self.input).trim().to_string();
+        self.cursor = 0;
+        self.hist_idx = None;
+        self.draft.clear();
+        if text.is_empty() {
+            return;
+        }
+        self.cmd_history.push(text.clone());
+        if let Some(cmd) = parse_slash(&text) {
+            self.push(Line::from(vec![
+                Span::styled("❯ ".to_string(), Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD)),
+                Span::styled(text, Style::default().fg(WARM_WHITE)),
+            ]));
+            self.handle_slash(cmd);
+            return;
+        }
+        self.push(Line::from(vec![
+            Span::styled("❯ ".to_string(), Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD)),
+            Span::styled(text.clone(), Style::default().fg(WARM_WHITE)),
+        ]));
+        let resp = self.engine.respond(&mut self.session, &text);
+        self.turns += 1;
+        self.latencies.push(resp.latency_us);
+        if resp.escalate {
+            self.escalated += 1;
+        }
+        let priority = resp.rule_id.as_deref().and_then(|id| self.engine.rule_priority(id));
+        match &resp.reply {
+            Some(reply) => self.push(Line::from(vec![Span::styled(
+                format!("  {reply}"),
+                Style::default().fg(WARM_WHITE),
+            )])),
+            None => self.push(Line::from(vec![Span::styled(
+                "  (escalated: no confident rule matched)".to_string(),
+                Style::default().fg(Color::Yellow),
+            )])),
+        }
+        self.push(pill_line(&resp, priority));
+    }
+
+    fn rebuild_engine(&mut self, json: &str, label: String) -> Result<usize, String> {
+        let started = Instant::now();
+        let engine = Engine::from_pack_json(json)
+            .map_err(|e| format!("cannot load pack: {e}"))?
+            .with_threshold(self.engine.threshold())
+            .with_seed(self.seed);
+        let ms = (started.elapsed().as_secs_f64() * 1000.0).round() as usize;
+        let count = engine.rule_count();
+        self.engine = engine;
+        self.pack_json = json.to_string();
+        self.pack_label = label;
+        self.rule_index = serde_json::from_str::<RulePack>(&self.pack_json)
+            .map(|p| p.rules.into_iter().map(|r| (r.id, r.domain)).collect())
+            .unwrap_or_default();
+        self.session = SessionMemory::new();
+        let _ = count;
+        Ok(ms)
+    }
+
+    fn handle_slash(&mut self, cmd: Slash) {
+        match cmd {
+            Slash::Help => {
+                self.push_dim("  commands:");
+                for (name, desc) in [
+                    ("/help", "show this help"),
+                    ("/reset", "clear chat history & session memory"),
+                    ("/slots", "show session slots & active topic"),
+                    ("/rules [filter]", "list rule ids & domains"),
+                    ("/threshold <0.0-1.0>", "adjust escalation threshold live"),
+                    ("/load <path.json>", "hot-load a different rule pack"),
+                    ("/exit", "quit (Ctrl+C / Ctrl+D work too)"),
+                ] {
+                    self.push(Line::from(vec![
+                        Span::styled(format!("  {name:<22}"), Style::default().fg(Color::Cyan)),
+                        Span::styled(desc.to_string(), dim()),
+                    ]));
+                }
+                self.push_dim("  keys: ←/→/Home/End edit · ↑/↓ history · PgUp/PgDn scroll · mouse wheel scrolls");
+            }
+            Slash::Reset => {
+                self.session = SessionMemory::new();
+                self.history.clear();
+                self.scroll = 0;
+                self.push_welcome();
+                self.push_dim("  (session cleared)");
+            }
+            Slash::Slots => {
+                let mut slots: Vec<(String, String)> = self
+                    .session
+                    .slots
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                slots.sort_by(|a, b| a.0.cmp(&b.0));
+                let topic = self.session.active_topic.clone();
+                if slots.is_empty() {
+                    self.push_dim("  (no slots set)");
+                } else {
+                    for (k, v) in &slots {
+                        self.push(Line::from(vec![
+                            Span::styled(format!("  {k} = "), dim()),
+                            Span::styled(v.clone(), Style::default().fg(WARM_WHITE)),
+                        ]));
+                    }
+                }
+                self.push(Line::from(vec![
+                    Span::styled("  topic: ".to_string(), dim()),
+                    Span::styled(
+                        topic.unwrap_or_else(|| "(none)".to_string()),
+                        Style::default().fg(WARM_WHITE),
+                    ),
+                ]));
+            }
+            Slash::Rules(filter) => {
+                let needle = filter.as_deref().unwrap_or("").to_ascii_lowercase();
+                let shown: Vec<(String, String)> = self
+                    .rule_index
+                    .iter()
+                    .filter(|(id, domain)| {
+                        needle.is_empty()
+                            || id.to_ascii_lowercase().contains(&needle)
+                            || domain.to_ascii_lowercase().contains(&needle)
+                    })
+                    .take(30)
+                    .cloned()
+                    .collect();
+                let n_shown = shown.len();
+                let total = self.rule_index.len();
+                if shown.is_empty() {
+                    self.push_dim("  (no rules match that filter)");
+                } else {
+                    for (id, domain) in shown {
+                        self.push(Line::from(vec![
+                            Span::styled(format!("  {id}"), Style::default().fg(WARM_WHITE)),
+                            Span::styled(format!("  ({domain})"), dim()),
+                        ]));
+                    }
+                }
+                self.push_dim(&format!("  {n_shown}/{total} rules"));
+            }
+            Slash::Threshold(arg) => match arg.parse::<f32>() {
+                Ok(t) if t.is_finite() && (0.0..=1.0).contains(&t) => {
+                    let json = self.pack_json.clone();
+                    let label = self.pack_label.clone();
+                    // Rebuild applies the stored (old) threshold, so set the
+                    // new one on the fresh engine directly.
+                    match Engine::from_pack_json(&json) {
+                        Ok(e) => {
+                            self.engine = e.with_threshold(t).with_seed(self.seed);
+                            self.pack_json = json;
+                            self.pack_label = label;
+                            self.push_dim(&format!("  threshold → {t:.2}"));
+                        }
+                        Err(e) => self.push(Line::from(vec![Span::styled(
+                            format!("  reload failed: {e}"),
+                            Style::default().fg(Color::Red),
+                        )])),
+                    }
+                }
+                _ => self.push(Line::from(vec![Span::styled(
+                    "  usage: /threshold <0.0-1.0>".to_string(),
+                    Style::default().fg(Color::Red),
+                )])),
+            },
+            Slash::Load(path) => {
+                if path.is_empty() {
+                    self.push(Line::from(vec![Span::styled(
+                        "  usage: /load <path.json>".to_string(),
+                        Style::default().fg(Color::Red),
+                    )]));
+                    return;
+                }
+                match std::fs::read_to_string(&path) {
+                    Ok(json) => {
+                        let label = std::path::Path::new(&path)
+                            .file_name()
+                            .map(|s| s.to_string_lossy().into_owned())
+                            .unwrap_or(path.clone());
+                        match self.rebuild_engine(&json, label.clone()) {
+                            Ok(ms) => self.push(Line::from(vec![Span::styled(
+                                format!("  loaded {label} ({} rules) in {ms} ms — session reset", self.engine.rule_count()),
+                                Style::default().fg(Color::Green),
+                            )])),
+                            Err(msg) => self.push(Line::from(vec![Span::styled(
+                                format!("  {msg}"),
+                                Style::default().fg(Color::Red),
+                            )])),
+                        }
+                    }
+                    Err(e) => self.push(Line::from(vec![Span::styled(
+                        format!("  cannot read {path}: {e}"),
+                        Style::default().fg(Color::Red),
+                    )])),
+                }
+            }
+            Slash::Exit => {
+                self.exit_requested = true;
+            }
+            Slash::Unknown(other) => {
+                if other.is_empty() {
+                    self.push_dim("  (type /help for commands)");
+                } else {
+                    self.push(Line::from(vec![Span::styled(
+                        format!("  unknown command: /{other} (try /help)"),
+                        Style::default().fg(Color::Red),
+                    )]));
+                }
+            }
+        }
+    }
+
+    fn push_welcome(&mut self) {
+        for line in wordmark() {
+            self.history.push(line);
+        }
+        self.push(Line::from(vec![Span::styled(
+            format!(
+                "v{} · pack {} · {} rules · loaded in {:.1} ms",
+                self.version,
+                self.pack_label,
+                self.engine.rule_count(),
+                self.load_ms
+            ),
+            dim(),
+        )]));
+        self.push_dim("Type /help for commands · PgUp/PgDn or mouse wheel to scroll");
+    }
+
+    fn wrapped_history(&self, width: usize) -> Vec<Line<'static>> {
+        let mut out = Vec::new();
+        for line in &self.history {
+            out.extend(wrap_line(line, width.max(1)));
+        }
+        out
+    }
+
+    fn p50(&self) -> Option<u128> {
+        if self.latencies.is_empty() {
+            return None;
+        }
+        let mut sorted = self.latencies.clone();
+        sorted.sort_unstable();
+        Some(sorted[(sorted.len() - 1) / 2])
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Action {
+    Continue,
+    Quit,
+}
+
+fn restore_terminal() -> io::Result<()> {
+    disable_raw_mode()?;
+    execute!(io::stdout(), LeaveAlternateScreen, DisableMouseCapture)?;
+    Ok(())
+}
+
+struct TuiGuard;
+
+impl Drop for TuiGuard {
+    fn drop(&mut self) {
+        let _ = restore_terminal();
+    }
+}
+
+fn on_key(app: &mut App, code: KeyCode, mods: KeyModifiers) -> Action {
+    match (code, mods) {
+        (KeyCode::Char('c'), m) if m.contains(KeyModifiers::CONTROL) => return Action::Quit,
+        (KeyCode::Char('d'), m) if m.contains(KeyModifiers::CONTROL) => {
+            if app.input.is_empty() {
+                return Action::Quit;
+            }
+            return Action::Continue;
+        }
+        _ => {}
+    }
+    match code {
+        KeyCode::Enter => app.submit(),
+        KeyCode::Backspace => app.backspace(),
+        KeyCode::Delete => app.delete_char(),
+        KeyCode::Left => app.move_left(),
+        KeyCode::Right => app.move_right(),
+        KeyCode::Home => app.move_home(),
+        KeyCode::End => app.move_end(),
+        KeyCode::Up => app.history_prev(),
+        KeyCode::Down => app.history_next(),
+        KeyCode::PageUp => {
+            app.scroll = (app.scroll + app.last_view_h.max(1) / 2).min(app.last_wrapped_len);
+        }
+        KeyCode::PageDown => {
+            app.scroll = app.scroll.saturating_sub(app.last_view_h.max(1) / 2);
+        }
+        KeyCode::Esc => {
+            app.input.clear();
+            app.cursor = 0;
+        }
+        KeyCode::Char(ch) => app.insert_char(ch),
+        _ => {}
+    }
+    Action::Continue
+}
+
+fn draw(frame: &mut ratatui::Frame, app: &mut App) {
+    let area = frame.area();
+    let chunks = Layout::vertical([
+        Constraint::Fill(1),
+        Constraint::Length(3),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ])
+    .split(area);
+
+    // Chat viewport.
+    let view_w = chunks[0].width as usize;
+    let view_h = chunks[0].height as usize;
+    let wrapped = app.wrapped_history(view_w);
+    app.last_wrapped_len = wrapped.len();
+    app.last_view_h = view_h;
+    let start = wrapped.len().saturating_sub(view_h + app.scroll);
+    let end = (start + view_h).min(wrapped.len());
+    let visible = if start < end { wrapped[start..end].to_vec() } else { Vec::new() };
+    frame.render_widget(Paragraph::new(visible), chunks[0]);
+
+    // Input box (rounded, no background fill).
+    let box_block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(Color::DarkGray))
+        .title(Span::styled(" lily ", dim()));
+    let inner = box_block.inner(chunks[1]);
+    frame.render_widget(box_block, chunks[1]);
+    let prompt = "❯ ";
+    let prompt_w = 2usize;
+    let inner_w = inner.width as usize;
+    let chars: Vec<char> = app.input.chars().collect();
+    // Window the input so the cursor stays visible.
+    let mut win_start = 0usize;
+    if app.cursor > 0 {
+        let mut w = 0usize;
+        let mut s = app.cursor;
+        while s > 0 && w < inner_w.saturating_sub(prompt_w + 1) {
+            s -= 1;
+            w += unicode_width(chars[s]);
+        }
+        win_start = s;
+    }
+    let visible_input: String = chars[win_start..].iter().collect();
+    let cursor_cells: usize = chars[win_start..app.cursor].iter().map(|c| unicode_width(*c)).sum();
+    let line = Line::from(vec![
+        Span::styled(prompt.to_string(), Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD)),
+        Span::styled(visible_input, Style::default().fg(WARM_WHITE)),
+    ]);
+    frame.render_widget(Paragraph::new(line), inner);
+    frame.set_cursor_position((inner.x + (prompt_w + cursor_cells) as u16, inner.y));
+
+    // Slash hint line.
+    if app.input.starts_with('/') {
+        let hints = slash_hints(&app.input);
+        let text = if hints.is_empty() {
+            "  (no matching command)".to_string()
+        } else {
+            format!("  {}", hints.iter().map(|h| format!("/{h}")).collect::<Vec<_>>().join("   "))
+        };
+        frame.render_widget(Paragraph::new(Line::from(vec![Span::styled(text, dim())])), chunks[2]);
+    } else {
+        frame.render_widget(Paragraph::new(Line::from("")), chunks[2]);
+    }
+
+    // Status bar.
+    let left = status_left(&app.pack_label, app.engine.rule_count(), app.engine.threshold());
+    let right = status_right(app.turns, app.escalated, app.session.slots.len(), app.p50());
+    let total_w = chunks[3].width as usize;
+    let gap = total_w.saturating_sub(Line::from(left.clone()).width() + Line::from(right.clone()).width());
+    let status = Line::from(vec![
+        Span::styled(left, dim()),
+        Span::raw(" ".repeat(gap)),
+        Span::styled(right, dim()),
+    ]);
+    frame.render_widget(Paragraph::new(status), chunks[3]);
+}
+
+/// Launch the interactive TUI. Returns the process exit code.
+pub fn run(engine: Engine, seed: Option<u64>, meta: PackMeta, load_ms: f64) -> i32 {
+    let prev_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = restore_terminal();
+        prev_hook(info);
+    }));
+
+    if let Err(e) = enable_raw_mode() {
+        eprintln!("error: cannot enter raw mode: {e}");
+        return 1;
+    }
+    if let Err(e) = execute!(io::stdout(), EnterAlternateScreen, EnableMouseCapture) {
+        let _ = disable_raw_mode();
+        eprintln!("error: cannot enter alternate screen: {e}");
+        return 1;
+    }
+    let _guard = TuiGuard;
+
+    let version = env!("CARGO_PKG_VERSION");
+    let mut terminal: Terminal<CrosstermBackend<Stdout>> = match Terminal::new(CrosstermBackend::new(io::stdout())) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("error: cannot start terminal: {e}");
+            return 1;
+        }
+    };
+
+    let mut app = App::new(engine, seed, meta.label, meta.json, version, load_ms);
+    app.push_welcome();
+
+    loop {
+        if terminal.draw(|f| draw(f, &mut app)).is_err() {
+            return 1;
+        }
+        let action = match event::read() {
+            Ok(Event::Key(key)) => on_key(&mut app, key.code, key.modifiers),
+            Ok(Event::Mouse(mouse)) => match mouse.kind {
+                MouseEventKind::ScrollUp => {
+                    app.scroll = (app.scroll + 3).min(app.last_wrapped_len);
+                    Action::Continue
+                }
+                MouseEventKind::ScrollDown => {
+                    app.scroll = app.scroll.saturating_sub(3);
+                    Action::Continue
+                }
+                _ => Action::Continue,
+            },
+            Ok(_) => Action::Continue,
+            Err(_) => Action::Quit,
+        };
+        // `/exit` submitted via the input line quits the loop.
+        if matches!(action, Action::Quit) || app.exit_requested {
+            break;
+        }
+    }
+    0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_engine() -> Engine {
+        Engine::from_pack_json(
+            r#"{"rules":[
+              {"id":"greeting.hello","domain":"greeting","responses":["hi"]},
+              {"id":"safety.fraud","domain":"safety","priority":9600,"responses":["stop"]}
+            ]}"#,
+        )
+        .expect("test pack")
+    }
+
+    fn test_app() -> App {
+        let engine = test_engine();
+        App::new(engine, None, "test-pack".to_string(), "{}".to_string(), "0.1.0", 2.0)
+    }
+
+    #[test]
+    fn wordmark_rows_share_width() {
+        let rows = wordmark();
+        assert_eq!(rows.len(), 3);
+        let widths: Vec<usize> = rows.iter().map(|l| l.width()).collect();
+        assert_eq!(widths[0], widths[1]);
+        assert_eq!(widths[1], widths[2]);
+        assert!(widths[0] > 20, "wordmark should be compact but visible");
+    }
+
+    #[test]
+    fn slash_parsing() {
+        assert_eq!(parse_slash("/help"), Some(Slash::Help));
+        assert_eq!(parse_slash("/RESET"), Some(Slash::Reset));
+        assert_eq!(parse_slash("/slots"), Some(Slash::Slots));
+        assert_eq!(parse_slash("/rules bill"), Some(Slash::Rules(Some("bill".into()))));
+        assert_eq!(parse_slash("/rules"), Some(Slash::Rules(None)));
+        assert_eq!(parse_slash("/threshold 0.7"), Some(Slash::Threshold("0.7".into())));
+        assert_eq!(parse_slash("/load pack.json"), Some(Slash::Load("pack.json".into())));
+        assert_eq!(parse_slash("/exit"), Some(Slash::Exit));
+        assert_eq!(parse_slash("/nope"), Some(Slash::Unknown("nope".into())));
+        assert_eq!(parse_slash("hello"), None);
+    }
+
+    #[test]
+    fn slash_hints_filter() {
+        assert_eq!(slash_hints("/").len(), 7);
+        assert_eq!(slash_hints("/r"), vec!["reset", "rules"]);
+        assert_eq!(slash_hints("/xyz"), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn pills_match_spec() {
+        let esc = Response { reply: None, confidence: 0.0, rule_id: None, escalate: true, latency_us: 18 };
+        let text: String = pill_line(&esc, None).spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(text, "  ○ escalated · 18µs · below threshold");
+
+        let matched = Response { reply: Some("hi".into()), confidence: 0.94, rule_id: Some("greeting.hello".into()), escalate: false, latency_us: 2 };
+        let text: String = pill_line(&matched, Some(300)).spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(text, "  ● greeting.hello · 2µs · conf 0.94");
+
+        let safety = Response { reply: Some("stop".into()), confidence: 1.0, rule_id: Some("safety.fraud".into()), escalate: false, latency_us: 3 };
+        let text: String = pill_line(&safety, Some(9600)).spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(text, "  ▲ safety.fraud · 3µs · SAFETY");
+    }
+
+    #[test]
+    fn latency_formatting() {
+        assert_eq!(fmt_latency(2), "2µs");
+        assert_eq!(fmt_latency(999), "999µs");
+        assert_eq!(fmt_latency(1500), "1.5ms");
+    }
+
+    #[test]
+    fn status_halves_format() {
+        assert_eq!(status_left("demo (built-in)", 50, 0.5), "pack: demo (built-in) (50 rules) │ threshold: 0.50");
+        assert_eq!(status_right(4, 1, 2, Some(3)), "turns: 4 │ escalated: 1 │ slots: 2 │ p50: 3µs");
+        assert!(status_right(0, 0, 0, None).ends_with("p50: —"));
+    }
+
+    #[test]
+    fn wrap_keeps_words_and_never_empties() {
+        let line = Line::from("hello world foo");
+        let wrapped = wrap_line(&line, 5);
+        assert_eq!(wrapped.len(), 3);
+        let hard = Line::from("abcdefghij");
+        assert_eq!(wrap_line(&hard, 4).len(), 3);
+        assert_eq!(wrap_line(&Line::from(""), 10).len(), 1);
+        assert_eq!(wrap_line(&line, 0).len(), 1);
+    }
+
+    #[test]
+    fn wrap_preserves_styles() {
+        let line = Line::from(vec![
+            Span::styled("aa ".to_string(), Style::default().fg(Color::Red)),
+            Span::styled("bb cc".to_string(), Style::default().fg(Color::Blue)),
+        ]);
+        let wrapped = wrap_line(&line, 5);
+        assert_eq!(wrapped.len(), 2);
+        assert_eq!(wrapped[0].spans[0].style.fg, Some(Color::Red));
+        assert!(wrapped[1].spans.iter().any(|s| s.style.fg == Some(Color::Blue)));
+    }
+
+    #[test]
+    fn input_editing_ops() {
+        let mut app = test_app();
+        for ch in "sam".chars() {
+            app.insert_char(ch);
+        }
+        assert_eq!((app.input.as_str(), app.cursor), ("sam", 3));
+        app.move_left();
+        app.move_left();
+        app.insert_char('X');
+        assert_eq!(app.input.as_str(), "sXam");
+        app.backspace();
+        assert_eq!(app.input.as_str(), "sam");
+        app.move_end();
+        app.delete_char();
+        assert_eq!(app.input.as_str(), "sam");
+        app.move_home();
+        app.delete_char();
+        assert_eq!(app.input.as_str(), "am");
+    }
+
+    #[test]
+    fn history_navigation_restores_draft() {
+        let mut app = test_app();
+        app.cmd_history = vec!["one".into(), "two".into()];
+        app.input = "draft".into();
+        app.cursor = 5;
+        app.history_prev();
+        assert_eq!(app.input.as_str(), "two");
+        app.history_prev();
+        assert_eq!(app.input.as_str(), "one");
+        app.history_prev();
+        assert_eq!(app.input.as_str(), "one", "stays at oldest");
+        app.history_next();
+        assert_eq!(app.input.as_str(), "two");
+        app.history_next();
+        assert_eq!(app.input.as_str(), "draft", "draft restored past newest");
+    }
+
+    #[test]
+    fn slash_rules_filters_and_threshold_validates() {
+        let mut app = test_app();
+        app.rule_index = vec![
+            ("billing.invoice".into(), "billing".into()),
+            ("safety.fraud".into(), "safety".into()),
+        ];
+        app.handle_slash(Slash::Rules(Some("bill".into())));
+        let shown: String = app.history.iter().flat_map(|l| l.spans.iter().map(|s| s.content.as_ref().to_string())).collect::<Vec<_>>().join("\n");
+        assert!(shown.contains("billing.invoice"), "{shown}");
+        assert!(!shown.contains("safety.fraud"), "{shown}");
+
+        let before = app.engine.threshold();
+        app.handle_slash(Slash::Threshold("not-a-number".into()));
+        assert_eq!(app.engine.threshold(), before, "invalid threshold rejected");
+    }
+
+    #[test]
+    fn submit_routes_slash_without_engine_call() {
+        let mut app = test_app();
+        app.input = "/slots".into();
+        app.cursor = 6;
+        app.submit();
+        assert_eq!(app.turns, 0, "slash must not count as a turn");
+        assert!(app.cmd_history.contains(&"/slots".to_string()));
+    }
+}

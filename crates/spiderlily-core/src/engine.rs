@@ -473,6 +473,12 @@ impl Engine {
         self.rules.len()
     }
 
+    /// Read-only introspection: priority of the rule with this id, if any.
+    /// Used for UI badges only; matching and scoring are untouched.
+    pub fn rule_priority(&self, id: &str) -> Option<i32> {
+        self.rules.iter().find(|r| r.rule.id == id).map(|r| r.rule.priority)
+    }
+
     /// Run one turn. See the module docs for the pipeline.
     pub fn respond(&self, session: &mut SessionMemory, input: &str) -> Response {
         let started = Instant::now();
@@ -1319,5 +1325,18 @@ mod tests {
         let mut s = SessionMemory::new();
         let r = e.respond(&mut s, "hello");
         assert!(r.latency_us > 0, "latency_us should be measured, got {}", r.latency_us);
+    }
+
+    #[test]
+    fn rule_priority_is_read_only_introspection() {
+        let e = engine(
+            r#"{"rules":[
+                {"id":"safety.x","domain":"safety","priority":9600,"responses":["stop"]},
+                {"id":"chat.y","domain":"chat","responses":["hey"]}
+            ]}"#,
+        );
+        assert_eq!(e.rule_priority("safety.x"), Some(9600));
+        assert_eq!(e.rule_priority("chat.y"), Some(0));
+        assert_eq!(e.rule_priority("missing"), None);
     }
 }

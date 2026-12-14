@@ -1,0 +1,101 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+          - target: x86_64-apple-darwin
+            os: macos-14
+          - target: aarch64-apple-darwin
+            os: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      # zig provides C linkers for every musl target (incl. aarch64).
+      - name: install zig (linux musl only)
+        if: endsWith(matrix.target, 'unknown-linux-musl')
+        uses: goto-bus-stop/setup-zig@v2
+        with:
+          version: 0.13.0
+
+      - name: install cargo-zigbuild (linux musl only)
+        if: endsWith(matrix.target, 'unknown-linux-musl')
+        run: pip install --disable-pip-version-check cargo-zigbuild
+
+      - name: build lily (musl via zigbuild)
+        if: endsWith(matrix.target, 'unknown-linux-musl')
+        run: cargo zigbuild --release --bin lily --target ${{ matrix.target }}
+
+      - name: build lily (macOS)
+        if: "!endsWith(matrix.target, 'unknown-linux-musl')"
+        run: cargo build --release --bin lily --target ${{ matrix.target }}
+
+      - name: package tarball
+        shell: bash
+        run: |
+          STAGE="dist/lily-${{ matrix.target }}"
+          mkdir -p "$STAGE"
+          cp "target/${{ matrix.target }}/release/lily" "$STAGE/lily"
+          cp README.md LICENSE "$STAGE/"
+          tar -czf "lily-${{ matrix.target }}.tar.gz" -C dist "lily-${{ matrix.target }}"
+          sha256sum "lily-${{ matrix.target }}.tar.gz" > "lily-${{ matrix.target }}.sha256"
+
+      - name: upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lily-${{ matrix.target }}
+          path: |
+            lily-${{ matrix.target }}.tar.gz
+            lily-${{ matrix.target }}.sha256
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: download all tarballs
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: build checksums.txt
+        shell: bash
+        run: |
+          cd dist
+          cat lily-*.sha256 > checksums.txt
+          rm lily-*.sha256
+          ls -lh
+
+      - name: publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/lily-*.tar.gz
+            dist/checksums.txt
+          generate_release_notes: true

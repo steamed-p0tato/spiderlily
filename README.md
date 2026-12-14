@@ -69,7 +69,16 @@ Engine semantics:
 </p>
 
 ```sh
-# Interactive REPL
+# Interactive TUI (default on a TTY; `lily` = same binary, built-in pack)
+cargo run -p spiderlily-cli --bin lily
+#   bottom-docked input, auto-suggesting /, scrollable history,
+#   /help /reset /slots /rules [filter] /threshold <0-1> /load <pack> /exit
+#   --plain forces the old line REPL (also used automatically for pipes)
+
+# Single-shot query (no TUI)
+cargo run -p spiderlily-cli --bin lily -- -p "track my order ord-123456" -v
+
+# Classic line REPL
 cargo run -p spiderlily-cli -- --rules examples/sample-pack.json [-v]
 #   -v prints [rule_id=... confidence=... escalate=... latency_us=...]
 #   /reset clears session memory, /exit quits
@@ -82,11 +91,14 @@ cargo run -p spiderlily-cli -- --rules examples/sample-pack.json [-v]
 cargo run -p spiderlily-cli -- --rules examples/sample-pack.json --eval examples/evals.jsonl
 #   -> {"accuracy":..., "false_positive_rate":..., "abstention_rate":...,
 #       "p50_latency_us":..., "p99_latency_us":..., "top_failing_cases":[...], ...}
+
+# Install from a release (single curl):
+#   curl -fsSL https://raw.githubusercontent.com/steamed-p0tato/spiderlily/main/install.sh | sh
 ```
 
 ## Build / test
 
 ```sh
-cargo test --workspace     # 32 tests: schema types, normalizer, engine, CLI
+cargo test --workspace     # 73 tests: core (matching/scoring) + CLI/TUI
 cargo clippy --workspace
 ```

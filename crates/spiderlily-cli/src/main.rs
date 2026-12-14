@@ -1,8 +1,16 @@
 //! SpiderLily CLI.
 //!
-//! Interactive REPL (default):
-//!   `spiderlily --rules <pack.json> [-v] [--seed <u64>] [--threshold <f32>]`
+//! Interactive TUI (default on a TTY):
+//!   `spiderlily [--rules <pack.json>] [-v] [--seed <u64>] [--threshold <f32>]`
+//!   `lily` is the same binary under the product name (built-in default pack).
+//!   Commands: `/help`, `/reset`, `/slots`, `/rules [filter]`,
+//!   `/threshold <0.0-1.0>`, `/load <path.json>`, `/exit`.
+//!
+//! Plain line REPL (pipes or `--plain`):
 //!   Commands: `/reset` clears session memory, `/exit` quits.
+//!
+//! Single-shot:
+//!   `spiderlily -p "your message"` (prints one reply, then exits)
 //!
 //! Batch evaluation:
 //!   `spiderlily --rules <pack.json> --eval <evals.jsonl>`
@@ -11,25 +19,37 @@
 //!   successful evaluation (inspect `accuracy` for pass/fail), 1 on
 //!   load/parse errors, 2 on bad arguments.
 
-use std::io::{BufRead, Write};
+use std::io::{BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
 use spiderlily_core::{Engine, SessionMemory};
 use serde::{Deserialize, Serialize};
 
+mod tui;
+
+/// Built-in default rule pack: `examples/domain-support-50.json` at build time.
+const DEFAULT_PACK_JSON: &str = include_str!("../../../examples/domain-support-50.json");
+const DEFAULT_PACK_LABEL: &str = "domain-support-50 (built-in)";
+
 const USAGE: &str = "\
 Usage:
-  spiderlily --rules <pack.json> [-v|--verbose] [--seed <u64>] [--threshold <f32>]
+  spiderlily [--rules <pack.json>] [-v|--verbose] [--seed <u64>] [--threshold <f32>] [--plain]
+  spiderlily -p|--prompt <TEXT> [--rules <pack.json>] [-v]
   spiderlily --rules <pack.json> --eval <evals.jsonl>
   spiderlily --rules <pack.json> --eval <evals.jsonl> --bench-qps [N]
+  lily                                   same as spiderlily (built-in default pack)
 
 Options:
-  --rules <pack.json>    Rule pack JSON (see schemas/rule_schema.json) [required]
+  --rules <pack.json>    Rule pack JSON (see schemas/rule_schema.json).
+                         Omit to use the built-in default pack.
+  -p, --prompt <TEXT>    Single-shot non-TUI query: print one reply and exit
+  --plain                Force the line-based REPL instead of the TUI
   --eval <evals.jsonl>   Batch-evaluate JSONL cases instead of the REPL
   --bench-qps [N]        In-process single-thread QPS benchmark over the eval
                          queries (warmup 1000 turns, then N measured turns,
                          default 50000); prints JSON metrics. Requires --eval.
   -v, --verbose          Print rule_id, confidence, escalate, latency_us per turn
+                         (line REPL and single-shot modes; the TUI always shows it)
   --seed <u64>           Deterministic response-selection seed
   --threshold <f32>      Abstention threshold, 0.0..=1.0 (default 0.35)
   -h, --help             Show this help
@@ -38,17 +58,19 @@ REPL commands: /reset (clear session memory), /exit (quit), /help";
 
 #[derive(Debug, Clone, PartialEq)]
 struct Config {
-    rules: String,
+    rules: Option<String>,
     eval: Option<String>,
     verbose: bool,
     seed: Option<u64>,
     threshold: Option<f32>,
     bench_qps: Option<u64>,
+    prompt: Option<String>,
+    plain: bool,
 }
 
 /// `Ok(None)` means help was requested.
 fn parse_args(args: &[String]) -> Result<Option<Config>, String> {
-    let mut cfg = Config { rules: String::new(), eval: None, verbose: false, seed: None, threshold: None, bench_qps: None };
+    let mut cfg = Config { rules: None, eval: None, verbose: false, seed: None, threshold: None, bench_qps: None, prompt: None, plain: false };
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         let (flag, inline_val): (String, Option<String>) = match arg.split_once('=') {
@@ -69,7 +91,9 @@ fn parse_args(args: &[String]) -> Result<Option<Config>, String> {
         match flag.as_str() {
             "-h" | "--help" => return Ok(None),
             "-v" | "--verbose" => cfg.verbose = true,
-            "--rules" => cfg.rules = value!("--rules"),
+            "--plain" => cfg.plain = true,
+            "-p" | "--prompt" => cfg.prompt = Some(value!("--prompt")),
+            "--rules" => cfg.rules = Some(value!("--rules")),
             "--eval" => cfg.eval = Some(value!("--eval")),
             "--seed" => {
                 let v = value!("--seed");
@@ -104,24 +128,56 @@ fn parse_args(args: &[String]) -> Result<Option<Config>, String> {
             other => return Err(format!("unknown argument: {other}")),
         }
     }
-    if cfg.rules.is_empty() {
-        return Err("--rules <pack.json> is required".to_string());
-    }
     Ok(Some(cfg))
 }
 
-fn load_engine(cfg: &Config) -> Result<Engine, String> {
-    let text = std::fs::read_to_string(&cfg.rules)
-        .map_err(|e| format!("cannot read rules {}: {e}", cfg.rules))?;
-    let mut engine = Engine::from_pack_json(&text)
-        .map_err(|e| format!("cannot load rules {}: {e}", cfg.rules))?;
+/// Loaded pack plus where it came from (for the TUI header/status bar).
+struct LoadedPack {
+    engine: Engine,
+    label: String,
+    json: String,
+    load_ms: f64,
+}
+
+fn load_engine(cfg: &Config) -> Result<LoadedPack, String> {
+    let (label, json) = match &cfg.rules {
+        Some(path) => (
+            path.clone(),
+            std::fs::read_to_string(path)
+                .map_err(|e| format!("cannot read rules {path}: {e}"))?,
+        ),
+        None => (DEFAULT_PACK_LABEL.to_string(), DEFAULT_PACK_JSON.to_string()),
+    };
+    let started = std::time::Instant::now();
+    let mut engine = Engine::from_pack_json(&json)
+        .map_err(|e| format!("cannot load rules {label}: {e}"))?;
+    let load_ms = started.elapsed().as_secs_f64() * 1000.0;
     if let Some(t) = cfg.threshold {
         engine = engine.with_threshold(t);
     }
     if cfg.seed.is_some() {
         engine = engine.with_seed(cfg.seed);
     }
-    Ok(engine)
+    Ok(LoadedPack { engine, label, json, load_ms })
+}
+
+fn run_prompt(engine: &Engine, input: &str, verbose: bool) -> i32 {
+    let mut session = SessionMemory::new();
+    let resp = engine.respond(&mut session, input);
+    match &resp.reply {
+        Some(reply) => println!("{reply}"),
+        None => println!("(escalated: no confident rule matched)"),
+    }
+    if verbose {
+        println!(
+            "[rule_id={} confidence={:.3} escalate={} latency_us={}]",
+            resp.rule_id.as_deref().unwrap_or("-"),
+            resp.confidence,
+            resp.escalate,
+            resp.latency_us
+        );
+    }
+    0
 }
 
 fn repl(engine: Engine, verbose: bool) -> i32 {
@@ -461,13 +517,14 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let engine = match load_engine(&cfg) {
-        Ok(e) => e,
+    let loaded = match load_engine(&cfg) {
+        Ok(pack) => pack,
         Err(msg) => {
             eprintln!("error: {msg}");
             return ExitCode::from(1);
         }
     };
+    let engine = loaded.engine;
     if let Some(n) = cfg.bench_qps {
         return match &cfg.eval {
             Some(path) => match run_bench_qps(&engine, path, n) {
@@ -489,8 +546,8 @@ fn main() -> ExitCode {
             }
         };
     }
-    match &cfg.eval {
-        Some(path) => match run_eval(&engine, path) {
+    if let Some(path) = &cfg.eval {
+        return match run_eval(&engine, path) {
             Ok(report) => {
                 println!(
                     "{}",
@@ -502,9 +559,17 @@ fn main() -> ExitCode {
                 eprintln!("error: {msg}");
                 ExitCode::from(1)
             }
-        },
-        None => ExitCode::from(repl(engine, cfg.verbose) as u8),
+        };
     }
+    if let Some(prompt) = &cfg.prompt {
+        return ExitCode::from(run_prompt(&engine, prompt, cfg.verbose) as u8);
+    }
+    // Interactive TTY (and no --plain) gets the TUI; pipes keep the line REPL.
+    if !cfg.plain && std::io::stdin().is_terminal() {
+        let meta = tui::PackMeta { label: loaded.label, json: loaded.json };
+        return ExitCode::from(tui::run(engine, cfg.seed, meta, loaded.load_ms) as u8);
+    }
+    ExitCode::from(repl(engine, cfg.verbose) as u8)
 }
 
 #[cfg(test)]
@@ -579,15 +644,40 @@ mod tests {
         ])
         .unwrap()
         .expect("config");
-        assert_eq!(cfg.rules, "pack.json");
+        assert_eq!(cfg.rules.as_deref(), Some("pack.json"));
         assert!(cfg.verbose);
         assert_eq!(cfg.seed, Some(7));
         assert_eq!(cfg.threshold, Some(0.5));
+        assert_eq!(cfg.prompt, None);
+        assert!(!cfg.plain);
 
         assert!(parse_args(&["-h".into()]).unwrap().is_none(), "help sentinel");
         assert!(parse_args(&["--nope".into()]).is_err());
-        assert!(parse_args(&[]).is_err(), "rules required");
+        // --rules is optional now (built-in default pack enables zero-arg launch).
+        let bare = parse_args(&[]).unwrap().expect("config");
+        assert_eq!(bare.rules, None);
+        assert_eq!(bare.prompt, None);
+        assert!(!bare.plain);
         assert!(parse_args(&["--rules".into(), "p".into(), "--threshold".into(), "2".into()]).is_err());
+    }
+
+    #[test]
+    fn prompt_and_plain_arg_parsing() {
+        let cfg = parse_args(&["-p".into(), "hi there".into()])
+            .unwrap()
+            .expect("config");
+        assert_eq!(cfg.prompt.as_deref(), Some("hi there"));
+        assert_eq!(cfg.rules, None);
+
+        let cfg = parse_args(&["--prompt=hello".into(), "--plain".into(), "-v".into()])
+            .unwrap()
+            .expect("config");
+        assert_eq!(cfg.prompt.as_deref(), Some("hello"));
+        assert!(cfg.plain);
+        assert!(cfg.verbose);
+
+        assert!(parse_args(&["-p".into()]).is_err(), "-p needs a value");
+        assert!(parse_args(&["--rules".into()]).is_err(), "--rules needs a value");
     }
 
     #[test]
