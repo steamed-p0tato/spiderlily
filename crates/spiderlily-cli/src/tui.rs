@@ -22,6 +22,9 @@ use ratatui::{
 };
 use spiderlily_core::{Engine, Response, RulePack, SAFETY_PRIORITY_MIN, SessionMemory};
 
+/// Product splash, embedded so zero-arg `lily` works anywhere.
+const LOGO_BYTES: &[u8] = include_bytes!("../../../assets/asciilily.png");
+
 /// Crimson spider-lily accent (`#E63946`).
 pub const CRIMSON: Color = Color::Rgb(230, 57, 70);
 /// Warm white body text.
@@ -69,6 +72,42 @@ pub fn parse_slash(input: &str) -> Option<Slash> {
         other => Slash::Unknown(other.to_string()),
     };
     Some(slash)
+}
+
+/// Render an RGB image as half-block (`▀`) lines, `cols` cells wide.
+/// Each cell pairs two image rows (fg = top pixel, bg = bottom pixel).
+pub fn halfblocks(img: &image::RgbImage, cols: u32) -> Vec<Line<'static>> {
+    let cols = cols.clamp(8, 96);
+    let (w, h) = (img.width() as f32, img.height() as f32);
+    if w == 0.0 || h == 0.0 {
+        return Vec::new();
+    }
+    let scale = cols as f32 / w;
+    let px_h = ((h * scale) as u32).max(2) & !1;
+    let px_w = cols;
+    let small = image::imageops::resize(img, px_w, px_h, image::imageops::FilterType::Triangle);
+    let mut out = Vec::new();
+    for y in (0..px_h).step_by(2) {
+        let mut spans = Vec::new();
+        for x in 0..px_w {
+            let [tr, tg, tb] = small.get_pixel(x, y).0;
+            let [br, bg, bb] = small.get_pixel(x, y + 1).0;
+            spans.push(Span::styled(
+                "▀".to_string(),
+                Style::default().fg(Color::Rgb(tr, tg, tb)).bg(Color::Rgb(br, bg, bb)),
+            ));
+        }
+        out.push(Line::from(spans));
+    }
+    out
+}
+
+/// Product splash at launch, `max_cols` cells wide (empty when undecodable).
+pub fn logo_lines(max_cols: usize) -> Vec<Line<'static>> {
+    match image::load_from_memory(LOGO_BYTES) {
+        Ok(img) => halfblocks(&img.to_rgb8(), max_cols as u32),
+        Err(_) => Vec::new(),
+    }
 }
 
 fn crimson_bold() -> Style {
@@ -387,6 +426,7 @@ pub struct App {
     exit_requested: bool,
     version: &'static str,
     load_ms: f64,
+    logo: Vec<Line<'static>>,
     last_wrapped_len: usize,
     last_view_h: usize,
 }
@@ -399,6 +439,7 @@ impl App {
         pack_json: String,
         version: &'static str,
         load_ms: f64,
+        logo: Vec<Line<'static>>,
     ) -> Self {
         let rule_index = serde_json::from_str::<RulePack>(&pack_json)
             .map(|p| p.rules.into_iter().map(|r| (r.id, r.domain)).collect())
@@ -423,6 +464,7 @@ impl App {
             exit_requested: false,
             version,
             load_ms,
+            logo,
             last_wrapped_len: 0,
             last_view_h: 0,
         }
@@ -740,6 +782,9 @@ impl App {
     }
 
     fn push_welcome(&mut self) {
+        for line in self.logo.clone() {
+            self.history.push(line);
+        }
         let pack_label = self.pack_label.clone();
         let rule_count = self.engine.rule_count();
         for line in welcome_box(self.version, &pack_label, rule_count, self.load_ms) {
@@ -927,7 +972,6 @@ pub fn run(engine: Engine, seed: Option<u64>, meta: PackMeta, load_ms: f64) -> i
     }
     let _guard = TuiGuard;
 
-    let version = env!("CARGO_PKG_VERSION");
     let mut terminal: Terminal<CrosstermBackend<Stdout>> = match Terminal::new(CrosstermBackend::new(io::stdout())) {
         Ok(t) => t,
         Err(e) => {
@@ -936,7 +980,14 @@ pub fn run(engine: Engine, seed: Option<u64>, meta: PackMeta, load_ms: f64) -> i
         }
     };
 
-    let mut app = App::new(engine, seed, meta.label, meta.json, version, load_ms);
+    let version = env!("CARGO_PKG_VERSION");
+    // Splash width: fit the half-block logo into the viewport, leaving room
+    // for the welcome box, input and status bar below it.
+    let term_size = terminal.size().unwrap_or(ratatui::layout::Size { width: 80, height: 24 });
+    let logo_cols = (term_size.width as usize).saturating_sub(8)
+        .min((term_size.height as usize).saturating_sub(14).saturating_mul(2))
+        .clamp(16, 72);
+    let mut app = App::new(engine, seed, meta.label, meta.json, version, load_ms, logo_lines(logo_cols));
     app.push_welcome();
 
     loop {
@@ -983,7 +1034,7 @@ mod tests {
 
     fn test_app() -> App {
         let engine = test_engine();
-        App::new(engine, None, "test-pack".to_string(), "{}".to_string(), "0.1.0", 2.0)
+        App::new(engine, None, "test-pack".to_string(), "{}".to_string(), "0.1.0", 2.0, Vec::new())
     }
 
     #[test]
@@ -1027,6 +1078,42 @@ mod tests {
         assert!(text.contains("domain-support"), "label recognizable at 80: {text}");
         assert!(text.contains("(50 rules)"), "rule count kept at 80: {text}");
         assert!(!text.contains("(built-in)"), "qualifier dropped at 80: {text}");
+    }
+
+    #[test]
+    fn halfblocks_map_pixel_pairs() {
+        use image::RgbImage;
+        // 8x2 image: top row red, bottom row blue.
+        let mut img = RgbImage::new(8, 2);
+        for x in 0..8 {
+            img.put_pixel(x, 0, image::Rgb([255, 0, 0]));
+            img.put_pixel(x, 1, image::Rgb([0, 0, 255]));
+        }
+        let lines = halfblocks(&img, 8);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].width(), 8);
+        for span in &lines[0].spans {
+            assert_eq!(span.content.as_ref(), "▀");
+            assert_eq!(span.style.fg, Some(Color::Rgb(255, 0, 0)));
+            assert_eq!(span.style.bg, Some(Color::Rgb(0, 0, 255)));
+        }
+        // Widths below the 8-cell floor clamp up.
+        let tiny = halfblocks(&img, 4);
+        assert_eq!(tiny[0].width(), 8);
+    }
+
+    #[test]
+    fn logo_lines_match_embedded_splash() {
+        assert!(!LOGO_BYTES.is_empty(), "splash must be embedded");
+        let lines = logo_lines(24);
+        assert!(!lines.is_empty(), "splash must decode");
+        // 24 cols wide; aspect ~1.1 -> ~11 rows of half-blocks.
+        for line in &lines {
+            assert_eq!(line.width(), 24, "splash lines share one width");
+        }
+        assert!((8..=16).contains(&lines.len()), "got {} rows", lines.len());
+        let tiny = logo_lines(8);
+        assert_eq!(tiny[0].width(), 8);
     }
 
     #[test]
