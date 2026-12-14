@@ -10,12 +10,14 @@ A fast, scalable, zero-LLM conversational rule engine in Rust.
 
 ## Install
 
-One line — installs `lily` (Linux/macOS to `~/.local/bin`, Windows to `%LOCALAPPDATA%\spiderlily\bin`):
+One line — installs `lily` (Linux/macOS to `~/.local/bin`):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/steamed-p0tato/spiderlily/main/install.sh | sh
 lily
 ```
+
+(Windows to `%LOCALAPPDATA%\spiderlily\bin`)
 
 ```powershell
 irm https://raw.githubusercontent.com/steamed-p0tato/spiderlily/main/install.ps1 | iex
