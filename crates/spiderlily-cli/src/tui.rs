@@ -22,13 +22,41 @@ use ratatui::{
 };
 use spiderlily_core::{Engine, Response, SAFETY_PRIORITY_MIN, SessionMemory};
 
-/// Crimson spider-lily accent (`#E63946`).
+// ---------------------------------------------------------------------------
+// Vibrant palette.
+//
+// Terminal-native: no *background* colors are set anywhere, so the chrome
+// still inherits the user's theme. We push the foreground accent set beyond
+// the old two-tone (crimson + warm white) to a fuller spectrum.
+// ---------------------------------------------------------------------------
+
+/// Primary accent — crimson spider-lily (`#E63946`).
 pub const CRIMSON: Color = Color::Rgb(230, 57, 70);
 /// Warm white body text.
 pub const WARM_WHITE: Color = Color::Rgb(237, 239, 240);
+/// Teal secondary accent (matches, slots, links).
+pub const TEAL: Color = Color::Rgb(64, 201, 191);
+/// Golden amber (escalations + the spinner).
+pub const AMBER: Color = Color::Rgb(245, 158, 11);
+/// Violet (rules / structure).
+pub const VIOLET: Color = Color::Rgb(167, 139, 250);
+/// Chrome — border/label dark gray.
+pub const CHROME: Color = Color::Rgb(63, 63, 70);
 
+fn accent(s: Color) -> Style {
+    Style::default().fg(s).add_modifier(Modifier::BOLD)
+}
+fn muted(s: Color) -> Style {
+    Style::default().fg(s)
+}
 fn dim() -> Style {
-    Style::default().fg(Color::DarkGray)
+    Style::default().fg(CHROME)
+}
+fn user_color() -> Style {
+    accent(TEAL)
+}
+fn bot_color() -> Style {
+    accent(CRIMSON)
 }
 
 /// Pack the TUI session was started (or reloaded) with.
@@ -82,9 +110,6 @@ fn bold_white() -> Style {
     Style::default().fg(Color::White).add_modifier(Modifier::BOLD)
 }
 
-/// Inner content width of the welcome box.
-pub const WELCOME_INNER: usize = 44;
-
 /// Shorten a pack label to `max_chars` display cells: drops a trailing
 /// ` (...)` qualifier first, then hard-truncates with `…`.
 pub fn short_pack_label(label: &str, max_chars: usize) -> String {
@@ -100,48 +125,39 @@ pub fn short_pack_label(label: &str, max_chars: usize) -> String {
         return String::new();
     }
     let mut s: String = label.chars().take(max_chars.saturating_sub(1)).collect();
-    s.push('…');
+    s.push('\u{2026}');
     s
 }
 
-fn pad_to(text: &str, width: usize) -> String {
-    let mut s = text.to_string();
-    let w: usize = text.chars().count();
-    if w < width {
-        s.push_str(&" ".repeat(width - w));
-    }
-    s
-}
-
-/// Rounded welcome box with crimson title, pack info, rule count and load
-/// time, followed by one blank line separating it from the chat.
-pub fn welcome_box(version: &str, pack_label: &str, rule_count: usize, load_ms: f64) -> Vec<Line<'static>> {
-    const IN: usize = WELCOME_INNER;
-    let ver = format!(" v{version}");
-    let title_len = "SPIDERLILY".chars().count() + ver.chars().count();
-    let dashes = (IN + 2).saturating_sub(3 + title_len + 1 + 1);
-    let mut lines = vec![Line::from(vec![
-        Span::styled("╭─ ".to_string(), dim()),
-        Span::styled("SPIDERLILY".to_string(), crimson_bold()),
-        Span::styled(ver, dim()),
-        Span::styled(format!(" {}╮", "─".repeat(dashes)), dim()),
-    ])];
-    let label = short_pack_label(pack_label, IN.saturating_sub(" pack: ".len()));
-    for body in [
-        format!(" pack: {label}"),
-        format!(" {rule_count} rules · loaded in {load_ms:.1} ms"),
-    ] {
-        lines.push(Line::from(vec![
-            Span::styled("│".to_string(), dim()),
-            Span::styled(pad_to(&body, IN), dim()),
-            Span::styled("│".to_string(), dim()),
-        ]));
-    }
-    lines.push(Line::from(vec![Span::styled(
-        format!("╰{}╯", "─".repeat(IN)),
-        dim(),
-    )]));
-    lines.push(Line::from(""));
+/// Compact, expressive header: a crimson lily mark beside the wordmark, a
+/// single status line (pack · rules · loaded time). Replaces the old box and
+/// the broken multi-line glyph.
+pub fn welcome_lines(version: &str, pack_label: &str, rule_count: usize, load_ms: f64) -> Vec<Line<'static>> {
+    let ver = format!("v{version}");
+    let label = short_pack_label(pack_label, 40);
+    let mark = "❀"; // crimson lily mark
+    let mut lines = Vec::new();
+    // Title row: mark + wordmark + version + dim tagline.
+    lines.push(Line::from(vec![
+        Span::styled(mark, accent(CRIMSON)),
+        Span::raw(" "),
+        Span::styled("SPIDERLILY".to_string(), accent(WARM_WHITE)),
+        Span::styled(format!(" {ver}"), dim()),
+        Span::raw("  "),
+        Span::styled("deterministic rule engine", muted(CHROME)),
+    ]));
+    // Status row: violet-labelled pack + load time.
+    lines.push(Line::from(vec![
+        Span::styled("pack ", accent(VIOLET)),
+        Span::styled(format!("  {label}"), Style::default().fg(WARM_WHITE)),
+        Span::raw("  ·  "),
+        Span::styled(format!("{rule_count} rules · loaded in {load_ms:.1} ms"), muted(CHROME)),
+        Span::raw("  ·  "),
+        Span::styled("type /help for commands", dim()),
+    ]));
+    // Accent divider under the header.
+    lines.push(Line::from(vec![Span::styled("─".repeat(48), accent(CRIMSON))]));
+    lines.push(Line::from("".to_string()));
     lines
 }
 
@@ -154,25 +170,29 @@ pub fn fmt_latency(us: u128) -> String {
     }
 }
 
-/// Dimmed metadata pill rendered under each bot reply.
+/// Metadata pill under each bot reply: a color-coded status badge + rule +
+/// latency + confidence. Safety = crimson, escalated = amber, normal = teal.
 pub fn pill_line(resp: &Response, priority: Option<i32>) -> Line<'static> {
     let lat = fmt_latency(resp.latency_us);
     if resp.escalate {
         return Line::from(vec![
-            Span::styled("  ○ ".to_string(), Style::default().fg(Color::Yellow)),
-            Span::styled(format!("escalated · {lat} · below threshold"), dim()),
+            Span::styled("  ○ ", accent(AMBER)),
+            Span::styled("escalated ", accent(AMBER)),
+            Span::styled(format!("· {lat} · below threshold"), dim()),
         ]);
     }
     let rule = resp.rule_id.as_deref().unwrap_or("-");
     if priority.is_some_and(|p| p >= SAFETY_PRIORITY_MIN) {
         Line::from(vec![
-            Span::styled("  ▲ ".to_string(), crimson_bold()),
-            Span::styled(format!("{rule} · {lat} · SAFETY"), dim()),
+            Span::styled("  ▲ ", accent(CRIMSON)),
+            Span::styled("SAFETY ", accent(CRIMSON)),
+            Span::styled(format!("{rule} · {lat}"), dim()),
         ])
     } else {
         Line::from(vec![
-            Span::styled("  ● ".to_string(), Style::default().fg(Color::Green)),
-            Span::styled(format!("{rule} · {lat} · conf {:.2}", resp.confidence), dim()),
+            Span::styled("  ● ", accent(TEAL)),
+            Span::styled(format!("{rule}"), accent(TEAL)),
+            Span::styled(format!(" · {lat} · conf {:.2}", resp.confidence), dim()),
         ])
     }
 }
@@ -394,6 +414,9 @@ pub struct App {
     load_ms: f64,
     last_wrapped_len: usize,
     last_view_h: usize,
+    /// Spinner state for the (synchronous) upstream-forwarding step.
+    spinner_frame: u8,
+    upstream_busy: bool,
 }
 
 impl App {
@@ -430,6 +453,8 @@ impl App {
             load_ms,
             last_wrapped_len: 0,
             last_view_h: 0,
+            spinner_frame: 0,
+            upstream_busy: false,
         }
     }
 
@@ -548,15 +573,16 @@ impl App {
         self.cmd_history.push(text.clone());
         if let Some(cmd) = parse_slash(&text) {
             self.push(Line::from(vec![
-                Span::styled("❯ ".to_string(), crimson_bold()),
-                Span::styled(text, bold_white()),
+                Span::styled("❯ ".to_string(), user_color()),
+                Span::styled(text, accent(VIOLET)),
             ]));
             self.handle_slash(cmd);
             return;
         }
+        // User turn: teal marker + warm-white text.
         self.push(Line::from(vec![
-            Span::styled("❯ ".to_string(), crimson_bold()),
-            Span::styled(text.clone(), bold_white()),
+            Span::styled("❯ you  ", user_color()),
+            Span::styled(text.clone(), Style::default().fg(WARM_WHITE)),
         ]));
         let resp = self.engine.respond(&mut self.session, &text);
         self.turns += 1;
@@ -567,45 +593,50 @@ impl App {
         let priority = resp.rule_id.as_deref().and_then(|id| self.engine.rule_priority(id));
         match &resp.reply {
             Some(reply) => {
-                self.push(Line::from(vec![Span::styled(
-                    format!("  {reply}"),
-                    Style::default().fg(Color::Reset),
-                )]));
+                self.push(Line::from(vec![
+                    Span::styled("lily   ", bot_color()),
+                    Span::styled(format!("{reply}"), Style::default().fg(WARM_WHITE)),
+                ]));
                 self.push(pill_line(&resp, priority));
             }
-            None => match self.forward_turn(&text) {
-                Some(Ok((reply, fwd_us))) => {
-                    self.push(Line::from(vec![Span::styled(
-                        format!("  {reply}"),
-                        Style::default().fg(Color::Reset),
-                    )]));
-                    self.push(Line::from(vec![
-                        Span::styled("  ↗ ".to_string(), Style::default().fg(Color::Cyan)),
-                        Span::styled(
-                            format!("forwarded via upstream · {}", fmt_latency(fwd_us)),
-                            dim(),
-                        ),
-                    ]));
+            None => {
+                self.upstream_busy = true;
+                let forwarded = self.forward_turn(&text);
+                self.upstream_busy = false;
+                match forwarded {
+                    Some(Ok((reply, fwd_us))) => {
+                        self.push(Line::from(vec![
+                            Span::styled("lily   ", bot_color()),
+                            Span::styled(format!("{reply}"), Style::default().fg(WARM_WHITE)),
+                        ]));
+                        self.push(Line::from(vec![
+                            Span::styled("  ↗ ".to_string(), accent(AMBER)),
+                            Span::styled(
+                                format!("forwarded via upstream · {}", fmt_latency(fwd_us)),
+                                dim(),
+                            ),
+                        ]));
+                    }
+                    Some(Err(err)) => {
+                        self.push(Line::from(vec![Span::styled(
+                            "  (escalated: no confident rule matched)",
+                            accent(AMBER),
+                        )]));
+                        self.push(pill_line(&resp, priority));
+                        self.push(Line::from(vec![Span::styled(
+                            format!("  upstream forward failed: {err}"),
+                            Style::default().fg(Color::Red),
+                        )]));
+                    }
+                    None => {
+                        self.push(Line::from(vec![Span::styled(
+                            "  (escalated: no confident rule matched)",
+                            accent(AMBER),
+                        )]));
+                        self.push(pill_line(&resp, priority));
+                    }
                 }
-                Some(Err(err)) => {
-                    self.push(Line::from(vec![Span::styled(
-                        "  (escalated: no confident rule matched)".to_string(),
-                        Style::default().fg(Color::Yellow),
-                    )]));
-                    self.push(pill_line(&resp, priority));
-                    self.push(Line::from(vec![Span::styled(
-                        format!("  upstream forward failed: {err}"),
-                        Style::default().fg(Color::Red),
-                    )]));
-                }
-                None => {
-                    self.push(Line::from(vec![Span::styled(
-                        "  (escalated: no confident rule matched)".to_string(),
-                        Style::default().fg(Color::Yellow),
-                    )]));
-                    self.push(pill_line(&resp, priority));
-                }
-            },
+            }
         }
         self.push(Line::from(""));
     }
@@ -778,10 +809,9 @@ impl App {
     fn push_welcome(&mut self) {
         let pack_label = self.pack_label.clone();
         let rule_count = self.engine.rule_count();
-        for line in welcome_box(self.version, &pack_label, rule_count, self.load_ms) {
+        for line in welcome_lines(self.version, &pack_label, rule_count, self.load_ms) {
             self.history.push(line);
         }
-        self.push_dim("Type /help for commands · PgUp/PgDn or mouse wheel to scroll");
     }
 
     fn wrapped_history(&self, width: usize) -> Vec<Line<'static>> {
@@ -861,7 +891,9 @@ fn on_key(app: &mut App, code: KeyCode, mods: KeyModifiers) -> Action {
 
 fn draw(frame: &mut ratatui::Frame, app: &mut App) {
     let area = frame.area();
+    // Header(3) | body | input(3) | hints(1) | footer(1).
     let chunks = Layout::vertical([
+        Constraint::Length(3),
         Constraint::Fill(1),
         Constraint::Length(3),
         Constraint::Length(1),
@@ -869,33 +901,76 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
     ])
     .split(area);
 
-    // Chat viewport (2 columns of side margin so text never touches the edge).
-    let chat_block = Block::default().padding(Padding::horizontal(2));
-    let chat_inner = chat_block.inner(chunks[0]);
-    let view_w = chat_inner.width as usize;
-    let view_h = chunks[0].height as usize;
-    let wrapped = app.wrapped_history(view_w);
+    // --- Header bar: wordmark + spinner when the upstream is busy. ---
+    let header = Block::default().border_style(accent(CRIMSON)).border_type(BorderType::Rounded);
+    let header_inner = header.inner(chunks[0]);
+    frame.render_widget(header, chunks[0]);
+    let ver = app.version.to_string();
+    let spin = if app.upstream_busy {
+        let frames = ["⠋", "⠙", "⠸", "⠸", "⠴", "⠴", "⠦", "⠧", "⠇", "⠏"];
+        let idx = (app.spinner_frame % frames.len() as u8) as usize;
+        app.spinner_frame += 1;
+        Some(frames[idx])
+    } else {
+        None
+    };
+    let ver = format!("v{ver}");
+    let header_line = match spin {
+        Some(s) => {
+            let s = s.to_string();
+            Line::from(vec![
+                Span::styled(" SPIDERLILY ", accent(CRIMSON)),
+                Span::styled(&ver, dim()),
+                Span::raw("   "),
+                Span::styled(s, accent(AMBER)),
+                Span::styled(" forwarding to upstream…", accent(AMBER)),
+            ])
+        }
+        None => Line::from(vec![
+            Span::styled(" SPIDERLILY ", accent(CRIMSON)),
+            Span::styled(&ver, dim()),
+            Span::raw("  ·  "),
+            Span::styled("deterministic rule engine", muted(CHROME)),
+        ]),
+    };
+    frame.render_widget(Paragraph::new(header_line).style(Style::default()), header_inner);
+
+    // --- Body: left info panel + chat viewport. ---
+    let body = Layout::horizontal([Constraint::Length(26), Constraint::Min(0)]).split(chunks[1]);
+    draw_side_panel(frame, app, body[0]);
+
+    // Chat viewport.
+    let view_h = body[1].height as usize;
+    let view_w = body[1].width as usize;
+    let wrapped = app.wrapped_history(view_w.max(1));
     app.last_wrapped_len = wrapped.len();
     app.last_view_h = view_h;
     let start = wrapped.len().saturating_sub(view_h + app.scroll);
     let end = (start + view_h).min(wrapped.len());
-    let visible = if start < end { wrapped[start..end].to_vec() } else { Vec::new() };
-    frame.render_widget(Paragraph::new(visible).block(chat_block), chunks[0]);
+    let visible = if start < end {
+        wrapped[start..end].to_vec()
+    } else {
+        Vec::new()
+    };
+    let chat_block = Block::default()
+        .border_style(accent(VIOLET))
+        .border_type(BorderType::Rounded)
+        .padding(Padding::horizontal(1));
+    frame.render_widget(Paragraph::new(visible).block(chat_block), body[1]);
 
-    // Input box (rounded, no background fill).
+    // --- Input box. ---
     let box_block = Block::default()
         .borders(Borders::ALL)
         .padding(Padding::horizontal(1))
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::DarkGray))
-        .title(Span::styled(" lily ", dim()));
-    let inner = box_block.inner(chunks[1]);
-    frame.render_widget(box_block, chunks[1]);
+        .border_style(accent(TEAL))
+        .title(Span::styled(" lily ", accent(TEAL)));
+    let inner = box_block.inner(chunks[2]);
+    frame.render_widget(box_block, chunks[2]);
     let prompt = "❯ ";
     let prompt_w = 2usize;
     let inner_w = inner.width as usize;
     let chars: Vec<char> = app.input.chars().collect();
-    // Window the input so the cursor stays visible.
     let mut win_start = 0usize;
     if app.cursor > 0 {
         let mut w = 0usize;
@@ -909,13 +984,13 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
     let visible_input: String = chars[win_start..].iter().collect();
     let cursor_cells: usize = chars[win_start..app.cursor].iter().map(|c| unicode_width(*c)).sum();
     let line = Line::from(vec![
-        Span::styled(prompt.to_string(), crimson_bold()),
-        Span::styled(visible_input, bold_white()),
+        Span::styled(prompt.to_string(), accent(CRIMSON)),
+        Span::styled(visible_input, Style::default().fg(WARM_WHITE)),
     ]);
     frame.render_widget(Paragraph::new(line), inner);
     frame.set_cursor_position((inner.x + (prompt_w + cursor_cells) as u16, inner.y));
 
-    // Slash hint line.
+    // --- Slash hint line. ---
     if app.input.starts_with('/') {
         let hints = slash_hints(&app.input);
         let text = if hints.is_empty() {
@@ -923,14 +998,14 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
         } else {
             format!("  {}", hints.iter().map(|h| format!("/{h}")).collect::<Vec<_>>().join("   "))
         };
-        frame.render_widget(Paragraph::new(Line::from(vec![Span::styled(text, dim())])), chunks[2]);
+        frame.render_widget(Paragraph::new(Line::from(vec![Span::styled(text, dim())])), chunks[3]);
     } else {
-        frame.render_widget(Paragraph::new(Line::from("")), chunks[2]);
+        frame.render_widget(Paragraph::new(Line::from("")), chunks[3]);
     }
 
-    // Status bar (2 columns of side margin, stats right-aligned).
+    // --- Footer status bar. ---
     let status_block = Block::default().padding(Padding::horizontal(2));
-    let status_inner = status_block.inner(chunks[3]);
+    let status_inner = status_block.inner(chunks[4]);
     let status = footer_line(
         &app.pack_label,
         app.engine.rule_count(),
@@ -941,7 +1016,43 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
         app.p50(),
         status_inner.width as usize,
     );
-    frame.render_widget(Paragraph::new(status).block(status_block), chunks[3]);
+    frame.render_widget(Paragraph::new(status).block(status_block), chunks[4]);
+}
+
+/// Left info panel: pack, rule count, threshold, slots, upstream status, and a
+/// mini "live" indicator. Rendered into `area`.
+fn draw_side_panel(frame: &mut ratatui::Frame, app: &App, area: ratatui::layout::Rect) {
+    use ratatui::widgets::List;
+    let panel = Block::default()
+        .border_type(BorderType::Rounded)
+        .border_style(accent(VIOLET))
+        .title(Span::styled(" panel ", accent(VIOLET)));
+    let inner = panel.inner(area);
+    frame.render_widget(panel, area);
+
+    let label = |s: &str| Span::styled(format!("{s:>9} "), accent(VIOLET));
+    let value = |s: &str| Span::styled(s.to_string(), Style::default().fg(WARM_WHITE));
+    let up = app.upstream_url.as_deref().map(|u| u.trim()).filter(|u| !u.is_empty());
+    let up_str = up.map(|s| s.to_string()).unwrap_or_else(|| "—".to_string());
+    let items: Vec<Line<'static>> = vec![
+        Line::from(vec![label("pack"), value(&short_pack_label(&app.pack_label, 16))]),
+        Line::from(vec![label("rules"), value(&format!("{}", app.engine.rule_count()))]),
+        Line::from(vec![label("thr"), value(&format!("{:.2}", app.engine.threshold()))]),
+        Line::from(vec![label("slots"), value(&format!("{}", app.session.slots.len()))]),
+        Line::from(vec![label("upstream"), value(&up_str)]),
+        Line::from(vec![
+            label("status"),
+            Span::styled(
+                if app.upstream_busy {
+                    "forwarding…"
+                } else {
+                    "idle"
+                },
+                accent(if app.upstream_busy { AMBER } else { TEAL }),
+            ),
+        ]),
+    ];
+    frame.render_widget(List::new(items), inner);
 }
 
 /// Launch the interactive TUI. Returns the process exit code.
@@ -1031,16 +1142,16 @@ mod tests {
     }
 
     #[test]
-    fn welcome_box_is_aligned() {
-        let rows = welcome_box("0.1.0", "domain-support-50 (built-in)", 50, 2.0);
-        assert_eq!(rows.len(), 5, "box + blank separator line");
-        let widths: Vec<usize> = rows.iter().take(4).map(|l| l.width()).collect();
-        assert_eq!(widths[0], WELCOME_INNER + 2);
-        assert_eq!(widths, vec![widths[0]; 4]);
-        let title: String = rows[0].spans.iter().map(|s| s.content.as_ref()).collect();
-        assert!(title.contains("SPIDERLILY v0.1.0"), "{title}");
-        assert!(title.starts_with("╭─ ") && title.ends_with('╮'));
-        assert!(rows[4].spans.is_empty(), "blank separator line");
+    fn welcome_lines_render_header_and_status() {
+        let rows = welcome_lines("0.1.0", "domain-support-50 (built-in)", 50, 2.0);
+        // title + status + divider + blank
+        assert_eq!(rows.len(), 4, "header block length");
+        let joined: String = rows.iter().flat_map(|l| l.spans.iter().map(|s| s.content.as_ref())).collect();
+        assert!(joined.contains("SPIDERLILY"), "wordmark present");
+        assert!(joined.contains("v0.1.0"), "version present");
+        assert!(joined.contains("domain-support-50"), "pack label present");
+        assert!(joined.contains("50 rules"), "rule count present");
+        assert!(rows.last().map(|l| l.spans.is_empty()).unwrap_or(false), "trailing blank line");
     }
 
     #[test]
@@ -1102,17 +1213,19 @@ mod tests {
         let matched = Response { reply: Some("hi".into()), confidence: 0.94, rule_id: Some("greeting.hello".into()), escalate: false, latency_us: 2 };
         assert_eq!(joined(pill_line(&matched, Some(300))), "  ● greeting.hello · 2µs · conf 0.94");
         let safety = Response { reply: Some("stop".into()), confidence: 1.0, rule_id: Some("safety.fraud".into()), escalate: false, latency_us: 3 };
-        assert_eq!(joined(pill_line(&safety, Some(9600))), "  ▲ safety.fraud · 3µs · SAFETY");
+        assert_eq!(joined(pill_line(&safety, Some(9600))), "  ▲ SAFETY safety.fraud · 3µs");
     }
 
     #[test]
     fn pills_keep_colored_icon_dim_rest() {
         let matched = Response { reply: Some("hi".into()), confidence: 0.94, rule_id: Some("greeting.hello".into()), escalate: false, latency_us: 2 };
         let line = pill_line(&matched, Some(300));
-        assert_eq!(line.spans.len(), 2);
+        assert_eq!(line.spans.len(), 3);
         assert_eq!(line.spans[0].content.as_ref(), "  ● ");
-        assert_eq!(line.spans[0].style.fg, Some(Color::Green));
-        assert_eq!(line.spans[1].style.fg, Some(Color::DarkGray));
+        assert_eq!(line.spans[0].style.fg, Some(TEAL));
+        assert_eq!(line.spans[1].content.as_ref(), "greeting.hello");
+        assert_eq!(line.spans[1].style.fg, Some(TEAL));
+        assert_eq!(line.spans[2].style.fg, Some(CHROME));
 
         let safety = Response { reply: Some("stop".into()), confidence: 1.0, rule_id: Some("safety.fraud".into()), escalate: false, latency_us: 3 };
         let line = pill_line(&safety, Some(9600));
@@ -1122,7 +1235,7 @@ mod tests {
         let esc = Response { reply: None, confidence: 0.0, rule_id: None, escalate: true, latency_us: 18 };
         let line = pill_line(&esc, None);
         assert_eq!(line.spans[0].content.as_ref(), "  ○ ");
-        assert_eq!(line.spans[0].style.fg, Some(Color::Yellow));
+        assert_eq!(line.spans[0].style.fg, Some(AMBER));
     }
 
     /// Render the whole TUI off-screen and assert every row fits the width.
@@ -1153,7 +1266,7 @@ mod tests {
             assert!(row_width(row) <= 80, "row {i} overflows: {row:?}");
         }
         let screen = rows.join("\n");
-        assert!(screen.contains("SPIDERLILY"), "welcome box rendered");
+        assert!(screen.contains("SPIDERLILY"), "header wordmark rendered");
         assert!(screen.contains("●"), "metadata pill rendered");
         assert!(screen.contains("turns: 1"), "status bar rendered");
     }
