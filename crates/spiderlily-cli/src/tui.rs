@@ -102,14 +102,6 @@ pub fn parse_slash(input: &str) -> Option<Slash> {
     Some(slash)
 }
 
-fn crimson_bold() -> Style {
-    Style::default().fg(CRIMSON).add_modifier(Modifier::BOLD)
-}
-
-fn bold_white() -> Style {
-    Style::default().fg(Color::White).add_modifier(Modifier::BOLD)
-}
-
 /// Shorten a pack label to `max_chars` display cells: drops a trailing
 /// ` (...)` qualifier first, then hard-truncates with `…`.
 pub fn short_pack_label(label: &str, max_chars: usize) -> String {
