@@ -1,5 +1,6 @@
 //! HTTP API: health, raw respond, OpenAI-compatible proxy, pack deploy, stats.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::{
@@ -20,6 +21,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/respond", post(respond))
         .route("/v1/chat/completions", post(chat_completions))
         .route("/v1/packs", put(put_packs))
+        .route("/v1/routes", put(put_routes).get(get_routes))
         .route("/v1/stats", get(stats))
         .with_state(state)
 }
@@ -273,6 +275,13 @@ async fn chat_completions(State(state): State<Arc<AppState>>, headers: HeaderMap
         None => (None, spiderlily_core::SessionMemory::new()),
     };
     let resp = engine.respond(&mut session, &input);
+    // Resolve the escalation domain before checking the session back in:
+    // the probe reads the post-turn session without mutating it.
+    let domain = if resp.escalate && tenant.has_domain_routes() {
+        engine.candidate_domain(&session, &input)
+    } else {
+        None
+    };
     if let Some(id) = sid {
         tenant.checkin(&id, session);
     }
@@ -296,9 +305,19 @@ async fn chat_completions(State(state): State<Arc<AppState>>, headers: HeaderMap
     tenant.escalations.fetch_add(1, Ordering::Relaxed);
     state.log_escalation(&tenant.id, &input, resp.confidence).await;
 
+    // Deterministic escalation routing. Precedence:
+    //   1. per-request `X-Upstream-URL` header override,
+    //   2. per-domain route for the turn's best-match domain,
+    //   3. tenant default route,
+    //   4. legacy per-tenant upstream URL,
+    //   5. clean escalation payload (no upstream configured).
+    // The domain probe above only runs when the tenant configured domain
+    // routes, so tenants without them pay nothing extra.
     let upstream_url = header(&headers, "x-upstream-url")
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
         .map(str::to_string)
-        .or_else(|| tenant.upstream_url.read().expect("upstream lock").clone());
+        .or_else(|| tenant.resolve_route(domain.as_deref()));
     let upstream_key = header(&headers, "x-upstream-key").map(str::to_string);
 
     match upstream_url {
@@ -357,36 +376,158 @@ async fn put_packs(State(state): State<Arc<AppState>>, headers: HeaderMap, body:
         Ok(t) => t,
         Err(e) => return e,
     };
-    let pack: RulePack = match serde_json::from_slice(&body) {
-        Ok(p) => p,
-        Err(e) => return json_error(StatusCode::BAD_REQUEST, format!("invalid rule pack JSON: {e}")),
-    };
+    // Sniff the format: `LILY` magic loads as a compiled pack, anything
+    // else parses as JSON. Threshold/seed always reset to defaults — the
+    // pack carries matching behavior, not tuning.
     let started = std::time::Instant::now();
-    let engine = match spiderlily_core::Engine::from_pack(pack) {
-        Ok(e) => e,
-        Err(e) => return json_error(StatusCode::BAD_REQUEST, format!("rule pack rejected: {e}")),
+    let is_lily = spiderlily_core::is_lily_bytes(&body);
+    let engine = if is_lily {
+        match spiderlily_core::Engine::from_lily_bytes(&body) {
+            Ok(e) => e,
+            Err(e) => return json_error(StatusCode::BAD_REQUEST, format!("invalid .lily pack: {e}")),
+        }
+    } else {
+        let pack: RulePack = match serde_json::from_slice(&body) {
+            Ok(p) => p,
+            Err(e) => return json_error(StatusCode::BAD_REQUEST, format!("invalid rule pack JSON: {e}")),
+        };
+        match spiderlily_core::Engine::from_pack(pack) {
+            Ok(e) => e,
+            Err(e) => return json_error(StatusCode::BAD_REQUEST, format!("rule pack rejected: {e}")),
+        }
     };
     let load_ms = started.elapsed().as_secs_f64() * 1000.0;
     let rules = engine.rule_count();
-    // Persist the exact bytes the operator sent (canonical JSON), so a
-    // restart keeps serving the new pack.
-    let stored: serde_json::Value = match serde_json::from_slice(&body) {
-        Ok(v) => v,
-        Err(_) => unreachable!("pack body parsed successfully above"),
+    // Persist the uploaded bytes in their own format: canonical pretty JSON
+    // for JSON uploads, byte-identical for `.lily`. The other format's file
+    // is removed so a restart loads exactly what was deployed.
+    let stored = if is_lily {
+        body.to_vec()
+    } else {
+        let value: serde_json::Value = match serde_json::from_slice(&body) {
+            Ok(v) => v,
+            Err(_) => unreachable!("pack body parsed successfully above"),
+        };
+        serde_json::to_string_pretty(&value).unwrap_or_default().into_bytes()
     };
-    let stored = serde_json::to_string_pretty(&stored).unwrap_or_default();
-    let path = state.pack_path(&tenant.id);
-    if let Err(e) = tokio::fs::write(&path, stored).await {
-        return json_error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("cannot persist pack to {}: {e}", path.display()),
-        );
+    if let Err(msg) = state.persist_pack(&tenant.id, is_lily, &stored).await {
+        return json_error(StatusCode::INTERNAL_SERVER_ERROR, msg);
     }
     // Validate + compile already succeeded: atomic swap, no dropped requests.
     tenant.hot_swap(engine);
     (
         StatusCode::OK,
         Json(DeployReport { status: "deployed", rules, load_ms }),
+    )
+        .into_response()
+}
+
+// ---------------------------------------------------------------------------
+// PUT /v1/routes + GET /v1/routes — per-domain escalation routing.
+// ---------------------------------------------------------------------------
+
+/// Upper bound on domain routes per tenant (abuse cap; lookup is a hash map).
+const MAX_ROUTES: usize = 256;
+
+fn validate_route_url(url: &str) -> Result<String, String> {
+    let url = url.trim().to_string();
+    if url.is_empty() {
+        return Err("route URL must not be empty".to_string());
+    }
+    if url.len() > 2048 {
+        return Err("route URL is too long (max 2048 chars)".to_string());
+    }
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err(format!("route URL must start with http:// or https://: {url}"));
+    }
+    Ok(url)
+}
+
+fn normalize_routes(routes: &HashMap<String, String>) -> Result<HashMap<String, String>, String> {
+    if routes.len() > MAX_ROUTES {
+        return Err(format!("too many routes (max {MAX_ROUTES})"));
+    }
+    let mut out = HashMap::with_capacity(routes.len());
+    for (domain, url) in routes {
+        let domain = domain.trim().to_lowercase();
+        if domain.is_empty() {
+            return Err("route domain must not be empty".to_string());
+        }
+        if domain.len() > 64 {
+            return Err(format!("route domain is too long (max 64 chars): {domain}"));
+        }
+        out.insert(domain, validate_route_url(url)?);
+    }
+    Ok(out)
+}
+
+#[derive(Debug, Deserialize)]
+struct RoutesBody {
+    /// Full replacement for the domain table when present; absent keeps it.
+    #[serde(default)]
+    routes: Option<HashMap<String, String>>,
+    /// Catch-all upstream when present; absent keeps it. An empty string
+    /// clears it (explicit JSON `null` is indistinguishable from "absent"
+    /// for nested options, so `""` is the documented clear sentinel).
+    #[serde(default)]
+    default_route: Option<Option<String>>,
+}
+
+async fn put_routes(State(state): State<Arc<AppState>>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    let tenant = match authed(&state, &headers) {
+        Ok(t) => t,
+        Err(e) => return e,
+    };
+    let req: RoutesBody = match serde_json::from_slice(&body) {
+        Ok(r) => r,
+        Err(e) => return json_error(StatusCode::BAD_REQUEST, format!("invalid routes JSON: {e}")),
+    };
+    let (current_routes, current_default, _) = tenant.route_table();
+    let routes = match req.routes {
+        Some(r) => match normalize_routes(&r) {
+            Ok(n) => n,
+            Err(msg) => return json_error(StatusCode::BAD_REQUEST, msg),
+        },
+        None => current_routes,
+    };
+    let default_route = match req.default_route {
+        Some(opt) => match opt {
+            Some(url) if url.trim().is_empty() => None, // "" clears the default
+            Some(url) => match validate_route_url(&url) {
+                Ok(u) => Some(u),
+                Err(msg) => return json_error(StatusCode::BAD_REQUEST, msg),
+            },
+            None => None, // unreachable from JSON (`null` folds to outer `None`)
+        },
+        None => current_default,
+    };
+    match state.set_tenant_routes(&tenant.id, routes.clone(), default_route.clone()).await {
+        Ok(_) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "status": "ok",
+                "routes": routes.len(),
+                "default_route": default_route,
+            })),
+        )
+            .into_response(),
+        Err(msg) => json_error(StatusCode::INTERNAL_SERVER_ERROR, msg),
+    }
+}
+
+async fn get_routes(State(_state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    let tenant = match authed(&_state, &headers) {
+        Ok(t) => t,
+        Err(e) => return e,
+    };
+    let (routes, default_route, upstream_url) = tenant.route_table();
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({
+            "routes": routes,
+            "default_route": default_route,
+            "upstream_url": upstream_url,
+        })),
     )
         .into_response()
 }

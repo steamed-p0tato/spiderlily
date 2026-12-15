@@ -16,13 +16,16 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
+use std::path::Path;
 use std::time::Instant;
+
+use serde::{Deserialize, Serialize};
 
 use aho_corasick::{AhoCorasick, MatchKind};
 use regex::{Regex, RegexSet};
 
 use crate::normalizer::{normalize_term, normalize_with_index, TypoIndex};
-use crate::{MemoryWrite, Rule, RulePack, Triggers};
+use crate::{MemoryWrite, Rule, RulePack, SlotExtractor, Triggers};
 
 /// Default abstention threshold: below this confidence, escalate.
 pub const DEFAULT_THRESHOLD: f32 = 0.35;
@@ -54,6 +57,12 @@ pub enum EngineError {
     /// A slot-extractor regex failed to compile or references a capture
     /// group the pattern does not have.
     InvalidSlotExtractor { rule_id: String, pattern: String, message: String },
+    /// A `.lily` binary pack could not be encoded.
+    Encode(String),
+    /// A `.lily` binary pack failed validation (bad magic, version, checksum, or payload).
+    Decode(String),
+    /// Filesystem error reading or writing a pack file.
+    Io(String),
 }
 
 impl fmt::Display for EngineError {
@@ -74,6 +83,9 @@ impl fmt::Display for EngineError {
             EngineError::InvalidSlotExtractor { rule_id, pattern, message } => {
                 write!(f, "rule {rule_id}: invalid slot extractor {pattern:?}: {message}")
             }
+            EngineError::Encode(m) => write!(f, "cannot encode .lily pack: {m}"),
+            EngineError::Decode(m) => write!(f, "invalid .lily pack: {m}"),
+            EngineError::Io(m) => write!(f, "{m}"),
         }
     }
 }
@@ -143,6 +155,9 @@ struct CompiledRule {
     rule: Rule,
     regex_set: Option<RegexSet>,
     extractors: Vec<CompiledExtractor>,
+    /// Source regex patterns (retained: `rule.triggers` is stripped after
+    /// compile, and the `.lily` writer needs them to re-emit the pack).
+    regex_patterns: Vec<String>,
     /// Normalized `all_of` groups (every term in a group must be present).
     all_of_groups: Vec<Vec<String>>,
     /// `avoid` terms longer than `MAX_NGRAM_WORDS` (rare; checked by
@@ -186,6 +201,10 @@ pub struct Engine {
     /// Owner rule indices per unique aho-corasick pattern id (phrases are
     /// deduplicated globally at load; one pattern may serve many rules).
     phrase_owners: Vec<Vec<usize>>,
+    /// Dedup phrase table in pattern-id order (index `i` fed automaton
+    /// pattern `i`). Retained so `.lily` saves can re-emit it; the live
+    /// automaton owns matching.
+    phrases: Vec<String>,
     /// Inverted keyword index: token -> rules declaring it as a keyword.
     keyword_index: HashMap<String, Vec<usize>>,
     /// Inverted single-token `all_of` index: token -> rules requiring it.
@@ -209,6 +228,132 @@ pub struct Engine {
     typo_index: TypoIndex,
     threshold: f32,
     seed: Option<u64>,
+}
+
+/// Magic bytes identifying `.lily` binary packs.
+const LILY_MAGIC: &[u8; 4] = b"LILY";
+
+/// True when `bytes` look like a `.lily` pack (magic-byte sniffing).
+/// Used by loaders to pick the binary path without trusting file extensions.
+pub fn is_lily_bytes(bytes: &[u8]) -> bool {
+    bytes.len() >= LILY_MAGIC.len() && &bytes[..LILY_MAGIC.len()] == LILY_MAGIC
+}
+/// Current `.lily` container format version.
+const LILY_FORMAT_VERSION: u16 = 1;
+/// Header size: magic(4) + version u16le(2) + payload len u32le(4) + FNV-1a u32le(4).
+const LILY_HEADER_LEN: usize = 4 + 2 + 4 + 4;
+
+/// FNV-1a 32-bit checksum (integrity check for the payload; no extra deps).
+fn fnv1a32(bytes: &[u8]) -> u32 {
+    let mut hash: u32 = 0x811c_9dc5;
+    for &b in bytes {
+        hash ^= b as u32;
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    hash
+}
+
+/// Serializable snapshot of a compiled engine: all rule data plus every
+/// precomputed index. The live automaton/`RegexSet`s/`Regex`es are rebuilt
+/// from the stored patterns on load (same builder settings as `from_pack`,
+/// so matching behavior is identical).
+/// Bincode-friendly mirror of [`Rule`] with no `skip_serializing_if`
+/// attributes (bincode's derived `Deserialize` unconditionally expects every
+/// field, so conditionally-skipped fields desync the stream). The public
+/// JSON format in `lib.rs` is untouched.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct StoredRule {
+    id: String,
+    domain: String,
+    priority: i32,
+    topic: Option<String>,
+    no_repeat: bool,
+    required_context: Option<StoredRequiredContext>,
+    slot_extractors: Vec<SlotExtractor>,
+    responses: Vec<String>,
+    confidence_weight: f32,
+}
+
+/// Bincode-friendly mirror of [`RequiredContext`] (see [`StoredRule`]).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct StoredRequiredContext {
+    slots: Vec<String>,
+    topic: Option<String>,
+    previous_domain: Option<String>,
+}
+
+impl StoredRule {
+    fn from_rule(rule: &Rule) -> Self {
+        Self {
+            id: rule.id.clone(),
+            domain: rule.domain.clone(),
+            priority: rule.priority,
+            topic: rule.topic.clone(),
+            no_repeat: rule.no_repeat,
+            required_context: rule.required_context.as_ref().map(|c| StoredRequiredContext {
+                slots: c.slots.clone(),
+                topic: c.topic.clone(),
+                previous_domain: c.previous_domain.clone(),
+            }),
+            slot_extractors: rule.slot_extractors.clone(),
+            responses: rule.responses.clone(),
+            confidence_weight: rule.confidence_weight,
+        }
+    }
+
+    fn into_rule(self, memory_writes: Vec<crate::MemoryWrite>) -> Rule {
+        Rule {
+            id: self.id,
+            domain: self.domain,
+            priority: self.priority,
+            topic: self.topic,
+            no_repeat: self.no_repeat,
+            triggers: Triggers::default(),
+            required_context: self.required_context.map(|c| crate::RequiredContext {
+                slots: c.slots,
+                topic: c.topic,
+                previous_domain: c.previous_domain,
+            }),
+            slot_extractors: self.slot_extractors,
+            responses: self.responses,
+            confidence_weight: self.confidence_weight,
+            memory_writes,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct CompiledPack {
+    format_version: u16,
+    // NOTE: `memory_writes` and rules live apart (see `StoredRule`):
+    // bincode 1.x cannot deserialize serde's internally-tagged enums or
+    // structs with `skip_serializing_if` fields, so plain always-present
+    // mirror types are used here. The public JSON format is untouched.
+    // public `Rule`/`Triggers`/`RequiredContext` types use
+    // `skip_serializing_if`, which bincode's derived `Deserialize`
+    // unconditionally expects (skipped fields desync the stream).
+    rules: Vec<StoredRule>,
+    /// Per-rule memory writes as compact JSON arrays (parsed back into
+    /// `MemoryWrite` on load; avoids a bincode limitation with
+    /// internally-tagged enums).
+    memory_writes_json: Vec<String>,
+    trigger_counts: Vec<usize>,
+    all_of_groups: Vec<Vec<Vec<String>>>,
+    avoid_long_terms: Vec<Vec<String>>,
+    regex_patterns: Vec<Vec<String>>,
+    phrases: Vec<String>,
+    phrase_owners: Vec<Vec<usize>>,
+    keyword_index: HashMap<String, Vec<usize>>,
+    allof_token_index: HashMap<String, Vec<usize>>,
+    regex_rule_indices: Vec<usize>,
+    context_only_indices: Vec<usize>,
+    avoid_token_index: HashMap<String, Vec<usize>>,
+    avoid_phrase_index: HashMap<String, Vec<usize>>,
+    allof_phrase_index: HashMap<String, Vec<usize>>,
+    long_allof_rule_indices: Vec<usize>,
+    max_avoid_phrase_words: usize,
+    max_allof_phrase_words: usize,
+    typo_index: TypoIndex,
 }
 
 impl Engine {
@@ -408,12 +553,16 @@ impl Engine {
 
             // Original trigger strings are now compiled/indexed; drop them
             // so the retained Rule doesn't duplicate every term/phrase.
+            // Regex patterns are retained separately: the `.lily` writer
+            // needs them to re-emit the pack (triggers are stripped below).
             let mut rule = rule;
+            let regex_patterns = rule.triggers.regex_patterns.clone();
             rule.triggers = Triggers::default();
             rules.push(CompiledRule {
                 rule,
                 regex_set,
                 extractors,
+                regex_patterns,
                 all_of_groups,
                 avoid_long_terms,
                 trigger_count: defined,
@@ -435,6 +584,7 @@ impl Engine {
             rules,
             phrase_automaton,
             phrase_owners,
+            phrases: phrase_patterns,
             keyword_index,
             allof_token_index,
             regex_rule_indices,
@@ -477,10 +627,241 @@ impl Engine {
         self.rules.len()
     }
 
+    /// Read-only introspection: `(id, domain)` pairs for every rule, in
+    /// pack order. Used for `/rules` listings without needing the pack JSON.
+    pub fn rules_summary(&self) -> Vec<(String, String)> {
+        self.rules
+            .iter()
+            .map(|r| (r.rule.id.clone(), r.rule.domain.clone()))
+            .collect()
+    }
+
     /// Read-only introspection: priority of the rule with this id, if any.
     /// Used for UI badges only; matching and scoring are untouched.
     pub fn rule_priority(&self, id: &str) -> Option<i32> {
         self.rules.iter().find(|r| r.rule.id == id).map(|r| r.rule.priority)
+    }
+
+    /// Read-only introspection: domain of the rule with this id, if any.
+    /// Used for per-domain escalation routing (the server picks the upstream
+    /// route by the best-match rule's domain).
+    pub fn rule_domain(&self, id: &str) -> Option<&str> {
+        self.rules.iter().find(|r| r.rule.id == id).map(|r| r.rule.domain.as_str())
+    }
+
+    /// Best-match rule domain for `input`, without touching `session`.
+    ///
+    /// Used for per-domain escalation routing: an escalated [`Response`]
+    /// carries no `rule_id`, so the server re-scores the turn with the
+    /// threshold floored to `0.0` on a cloned session to find the domain the
+    /// turn *would* have matched. The scratch session is discarded, so the
+    /// real session (slots, topic, history) is untouched. Deterministic for a
+    /// fixed seed; `None` when no rule matches at all. Only call this when
+    /// domain routes are configured — it costs a second scoring pass.
+    pub fn candidate_domain(&self, session: &SessionMemory, input: &str) -> Option<String> {
+        let probe = self.clone().with_threshold(0.0);
+        let mut scratch = session.clone();
+        let resp = probe.respond(&mut scratch, input);
+        resp.rule_id.and_then(|id| self.rule_domain(&id).map(str::to_string))
+    }
+
+    /// Serialize this engine to the `.lily` binary format (pre-indexed,
+    /// ready to load without re-running normalization repairs, typo-index
+    /// construction, or inverted-index construction).
+    pub fn to_lily_bytes(&self) -> Result<Vec<u8>, EngineError> {
+        // Mirror rules into the bincode-safe shadow type and keep
+        // memory_writes as compact JSON arrays alongside (bincode 1.x
+        // cannot round-trip serde's internally-tagged enums, and the
+        // public Rule/Triggers types use skip_serializing_if, which
+        // bincode's derived Deserialize mishandles).
+        let mut rules = Vec::with_capacity(self.rules.len());
+        let mut memory_writes_json = Vec::with_capacity(self.rules.len());
+        for r in &self.rules {
+            let mw = serde_json::to_string(&r.rule.memory_writes)
+                .map_err(|e| EngineError::Encode(format!("memory_writes JSON: {e}")))?;
+            rules.push(StoredRule::from_rule(&r.rule));
+            memory_writes_json.push(mw);
+        }
+        let pack = CompiledPack {
+            format_version: LILY_FORMAT_VERSION,
+            rules,
+            memory_writes_json,
+            trigger_counts: self.rules.iter().map(|r| r.trigger_count).collect(),
+            all_of_groups: self.rules.iter().map(|r| r.all_of_groups.clone()).collect(),
+            avoid_long_terms: self.rules.iter().map(|r| r.avoid_long_terms.clone()).collect(),
+            regex_patterns: self.rules.iter().map(|r| r.regex_patterns.clone()).collect(),
+            phrases: self.phrases.clone(),
+            phrase_owners: self.phrase_owners.clone(),
+            keyword_index: self.keyword_index.clone(),
+            allof_token_index: self.allof_token_index.clone(),
+            regex_rule_indices: self.regex_rule_indices.clone(),
+            context_only_indices: self.context_only_indices.clone(),
+            avoid_token_index: self.avoid_token_index.clone(),
+            avoid_phrase_index: self.avoid_phrase_index.clone(),
+            allof_phrase_index: self.allof_phrase_index.clone(),
+            long_allof_rule_indices: self.long_allof_rule_indices.clone(),
+            max_avoid_phrase_words: self.max_avoid_phrase_words,
+            max_allof_phrase_words: self.max_allof_phrase_words,
+            typo_index: self.typo_index.clone(),
+        };
+        let payload =
+            bincode::serialize(&pack).map_err(|e| EngineError::Encode(format!("bincode: {e}")))?;
+        if payload.len() > u32::MAX as usize - LILY_HEADER_LEN {
+            return Err(EngineError::Encode("pack too large".to_string()));
+        }
+        let mut out = Vec::with_capacity(LILY_HEADER_LEN + payload.len());
+        out.extend_from_slice(LILY_MAGIC);
+        out.extend_from_slice(&LILY_FORMAT_VERSION.to_le_bytes());
+        out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        out.extend_from_slice(&fnv1a32(&payload).to_le_bytes());
+        out.extend_from_slice(&payload);
+        Ok(out)
+    }
+
+    /// Load an engine from `.lily` bytes. Rebuilds the aho-corasick
+    /// automaton, per-rule `RegexSet`s and slot regexes from the stored
+    /// patterns; everything else is used as-is (no revalidation beyond
+    /// structural checks, since the pack was validated at compile time).
+    pub fn from_lily_bytes(bytes: &[u8]) -> Result<Self, EngineError> {
+        let bad = |msg: String| EngineError::Decode(msg);
+        if bytes.len() < LILY_HEADER_LEN {
+            return Err(bad(format!("too short ({} bytes)", bytes.len())));
+        }
+        if &bytes[..4] != LILY_MAGIC {
+            return Err(bad("bad magic (not a .lily file)".to_string()));
+        }
+        let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+        if version != LILY_FORMAT_VERSION {
+            return Err(bad(format!("unsupported .lily format version {version}")));
+        }
+        let len = u32::from_le_bytes([bytes[6], bytes[7], bytes[8], bytes[9]]) as usize;
+        let expected = u32::from_le_bytes([bytes[10], bytes[11], bytes[12], bytes[13]]);
+        let payload = bytes.get(LILY_HEADER_LEN..).ok_or_else(|| bad("truncated header".to_string()))?;
+        if payload.len() != len {
+            return Err(bad(format!(
+                "payload length mismatch (header says {len}, file has {})",
+                payload.len()
+            )));
+        }
+        if fnv1a32(payload) != expected {
+            return Err(bad("checksum mismatch (file is corrupt)".to_string()));
+        }
+        let pack: CompiledPack =
+            bincode::deserialize(payload).map_err(|e| bad(format!("payload decode: {e}")))?;
+        if pack.format_version != LILY_FORMAT_VERSION {
+            return Err(bad(format!("unsupported payload version {}", pack.format_version)));
+        }
+        if pack.rules.is_empty() {
+            return Err(EngineError::EmptyPack);
+        }
+        let n = pack.rules.len();
+        let lens_ok = pack.trigger_counts.len() == n
+            && pack.all_of_groups.len() == n
+            && pack.avoid_long_terms.len() == n
+            && pack.regex_patterns.len() == n
+            && pack.memory_writes_json.len() == n;
+        if !lens_ok {
+            return Err(bad("per-rule arrays disagree in length".to_string()));
+        }
+        // Rebuild the automaton deterministically from the stored table.
+        let phrase_automaton = if pack.phrases.is_empty() {
+            None
+        } else {
+            Some(
+                AhoCorasick::builder()
+                    .match_kind(MatchKind::Standard)
+                    .build(&pack.phrases)
+                    .map_err(|e| bad(format!("phrase automaton: {e}")))?,
+            )
+        };
+        // Rebuild per-rule compiled state.
+        let mut rules = Vec::with_capacity(n);
+        for i in 0..n {
+            let patterns = &pack.regex_patterns[i];
+            for pattern in patterns {
+                Regex::new(pattern).map_err(|e| {
+                    bad(format!("rule {} has invalid regex {pattern:?}: {e}", pack.rules[i].id))
+                })?;
+            }
+            let regex_set = if patterns.is_empty() {
+                None
+            } else {
+                Some(RegexSet::new(patterns).map_err(|e| bad(format!("regex set: {e}")))?)
+            };
+            let mut extractors = Vec::with_capacity(pack.rules[i].slot_extractors.len());
+            for ex in &pack.rules[i].slot_extractors {
+                let regex = Regex::new(&ex.pattern).map_err(|e| {
+                    bad(format!(
+                        "rule {} has invalid extractor {:?}: {e}",
+                        pack.rules[i].id, ex.pattern
+                    ))
+                })?;
+                if ex.capture_group >= regex.captures_len() {
+                    return Err(bad(format!(
+                        "rule {} extractor {:?}: capture group {} out of range",
+                        pack.rules[i].id, ex.pattern, ex.capture_group
+                    )));
+                }
+                extractors.push(CompiledExtractor {
+                    slot: ex.slot.clone(),
+                    regex,
+                    group: ex.capture_group,
+                });
+            }
+            let memory_writes: Vec<crate::MemoryWrite> =
+                serde_json::from_str(&pack.memory_writes_json[i]).map_err(|e| {
+                    bad(format!("rule {} has invalid memory writes: {e}", pack.rules[i].id))
+                })?;
+            rules.push(CompiledRule {
+                rule: pack.rules[i].clone().into_rule(memory_writes),
+                regex_set,
+                extractors,
+                regex_patterns: patterns.clone(),
+                all_of_groups: pack.all_of_groups[i].clone(),
+                avoid_long_terms: pack.avoid_long_terms[i].clone(),
+                trigger_count: pack.trigger_counts[i],
+            });
+        }
+        Ok(Engine {
+            rules,
+            phrase_automaton,
+            phrase_owners: pack.phrase_owners,
+            phrases: pack.phrases,
+            keyword_index: pack.keyword_index,
+            allof_token_index: pack.allof_token_index,
+            regex_rule_indices: pack.regex_rule_indices,
+            context_only_indices: pack.context_only_indices,
+            avoid_token_index: pack.avoid_token_index,
+            avoid_phrase_index: pack.avoid_phrase_index,
+            allof_phrase_index: pack.allof_phrase_index,
+            long_allof_rule_indices: pack.long_allof_rule_indices,
+            max_avoid_phrase_words: pack.max_avoid_phrase_words,
+            max_allof_phrase_words: pack.max_allof_phrase_words,
+            typo_index: pack.typo_index,
+            threshold: DEFAULT_THRESHOLD,
+            seed: None,
+        })
+    }
+
+    /// Write this engine to `path` in `.lily` binary format.
+    pub fn save_lily(&self, path: &Path) -> Result<(), EngineError> {
+        let bytes = self.to_lily_bytes()?;
+        std::fs::write(path, bytes).map_err(|e| EngineError::Io(format!("cannot write {}: {e}", path.display())))?;
+        Ok(())
+    }
+
+    /// Load a rule pack from `path`, auto-detecting the format: files
+    /// starting with the `LILY` magic bytes load as binary `.lily`,
+    /// anything else parses as JSON.
+    pub fn from_file(path: &Path) -> Result<Self, EngineError> {
+        let bytes = std::fs::read(path).map_err(|e| EngineError::Io(format!("cannot read {}: {e}", path.display())))?;
+        if is_lily_bytes(&bytes) {
+            Self::from_lily_bytes(&bytes)
+        } else {
+            let text = std::str::from_utf8(&bytes)
+                .map_err(|e| EngineError::Parse(format!("pack is not valid UTF-8 JSON: {e}")))?;
+            Self::from_pack_json(text)
+        }
     }
 
     /// Run one turn. See the module docs for the pipeline.
@@ -1342,5 +1723,271 @@ mod tests {
         assert_eq!(e.rule_priority("safety.x"), Some(9600));
         assert_eq!(e.rule_priority("chat.y"), Some(0));
         assert_eq!(e.rule_priority("missing"), None);
+    }
+
+    #[test]
+    fn rule_domain_is_read_only_introspection() {
+        let e = engine(
+            r#"{"rules":[
+                {"id":"billing.invoice","domain":"billing","responses":["inv"]}
+            ]}"#,
+        );
+        assert_eq!(e.rule_domain("billing.invoice"), Some("billing"));
+        assert_eq!(e.rule_domain("missing"), None);
+    }
+
+    #[test]
+    fn candidate_domain_matches_escalated_turn_without_side_effects() {
+        // `confidence_weight` 0.5 keeps the billing rule a live candidate
+        // that can never clear the 0.99 bar: the turn escalates with
+        // `rule_id: None`, but the domain probe still finds "billing".
+        let e = engine(
+            r#"{"rules":[
+                {"id":"billing.invoice","domain":"billing",
+                 "triggers":{"keywords":["invoice"]},"confidence_weight":0.5,
+                 "responses":["Invoice noted."]},
+                {"id":"chat.hi","domain":"chat",
+                 "triggers":{"keywords":["hello"]},"responses":["hi"]}
+            ]}"#,
+        )
+        .with_threshold(0.99);
+        let mut s = SessionMemory::new();
+        let r = e.respond(&mut s, "where is my invoice");
+        assert!(r.escalate, "expected an escalated turn, got {r:?}");
+        assert_eq!(r.rule_id, None, "escalated responses carry no rule id");
+
+        let before = s.clone();
+        let first = e.candidate_domain(&s, "where is my invoice");
+        let second = e.candidate_domain(&s, "where is my invoice");
+        assert_eq!(first, Some("billing".to_string()));
+        assert_eq!(first, second, "domain probe must be deterministic");
+        assert_eq!(s, before, "domain probe must not mutate the session");
+
+        // A clean hit resolves to its own domain, gibberish to nothing.
+        let easy = e.clone().with_threshold(0.0);
+        assert_eq!(easy.candidate_domain(&s, "hello there"), Some("chat".to_string()));
+        assert_eq!(easy.candidate_domain(&s, "zzqxj wobblefnord quux"), None);
+    }
+
+    fn lily_roundtrip(json: &str) -> Engine {
+        let e = Engine::from_pack_json(json).expect("pack compiles");
+        let bytes = e.to_lily_bytes().expect("lily encode");
+        assert!(bytes.starts_with(b"LILY"), "magic header");
+        Engine::from_lily_bytes(&bytes).expect("lily decode")
+    }
+
+    fn lily_err(bytes: &[u8]) -> EngineError {
+        match Engine::from_lily_bytes(bytes) {
+            Ok(_) => panic!("expected decode error"),
+            Err(e) => e,
+        }
+    }
+
+    fn response_sig(r: &super::Response) -> (Option<String>, f32, Option<String>, bool) {
+        (r.rule_id.clone(), r.confidence, r.reply.clone(), r.escalate)
+    }
+
+    #[test]
+    fn lily_rejects_bad_magic() {
+        let err = lily_err(b"JSON{\"rules\":[]}");
+        assert!(matches!(err, EngineError::Decode(_)), "got {err:?}");
+    }
+
+    #[test]
+    fn lily_rejects_truncated_input() {
+        assert!(matches!(Engine::from_lily_bytes(b"LIL"), Err(EngineError::Decode(_))));
+        assert!(matches!(Engine::from_lily_bytes(b"LILY"), Err(EngineError::Decode(_))));
+        assert!(matches!(Engine::from_lily_bytes(&[0u8; 13]), Err(EngineError::Decode(_))));
+    }
+
+    #[test]
+    fn lily_rejects_wrong_version() {
+        let e = sample();
+        let mut bytes = e.to_lily_bytes().expect("encode");
+        bytes[4] = 0xFF;
+        bytes[5] = 0xFF;
+        let err = lily_err(&bytes);
+        assert!(matches!(err, EngineError::Decode(_)), "got {err:?}");
+    }
+
+    #[test]
+    fn lily_rejects_corrupt_payload() {
+        let e = sample();
+        let mut bytes = e.to_lily_bytes().expect("encode");
+        let last = bytes.len() - 1;
+        bytes[last] ^= 0xFF;
+        let err = lily_err(&bytes);
+        assert!(matches!(err, EngineError::Decode(_)), "got {err:?}");
+    }
+
+    #[test]
+    fn lily_rejects_truncated_payload() {
+        let e = sample();
+        let mut bytes = e.to_lily_bytes().expect("encode");
+        bytes.truncate(bytes.len() - 1);
+        let err = lily_err(&bytes);
+        assert!(matches!(err, EngineError::Decode(_)), "got {err:?}");
+    }
+
+    #[test]
+    fn lily_rejects_empty_pack() {
+        // An empty-rules pack can never come out of from_pack (rejected at
+        // compile), so hand-build the envelope to prove the loader refuses it.
+        let pack = CompiledPack {
+            format_version: super::LILY_FORMAT_VERSION,
+            rules: vec![],
+            memory_writes_json: vec![],
+            trigger_counts: vec![],
+            all_of_groups: vec![],
+            avoid_long_terms: vec![],
+            regex_patterns: vec![],
+            phrases: vec![],
+            phrase_owners: vec![],
+            keyword_index: Default::default(),
+            allof_token_index: Default::default(),
+            regex_rule_indices: vec![],
+            context_only_indices: vec![],
+            avoid_token_index: Default::default(),
+            avoid_phrase_index: Default::default(),
+            allof_phrase_index: Default::default(),
+            long_allof_rule_indices: vec![],
+            max_avoid_phrase_words: 0,
+            max_allof_phrase_words: 0,
+            typo_index: super::TypoIndex::new(Vec::<&str>::new()),
+        };
+        let payload = bincode::serialize(&pack).expect("encode test pack");
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(super::LILY_MAGIC);
+        bytes.extend_from_slice(&super::LILY_FORMAT_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&super::fnv1a32(&payload).to_le_bytes());
+        bytes.extend_from_slice(&payload);
+        let err = lily_err(&bytes);
+        assert!(matches!(err, EngineError::EmptyPack), "got {err:?}");
+    }
+
+    /// Hand-written pack exercising every trigger/index kind the format
+    /// must preserve: keywords, multi-word phrases (aho-corasick),
+    /// regexes, slot extractors, all_of groups, avoid lists, priority
+    /// bands, no_repeat, and required context.
+    const LILY_FEATURE_PACK: &str = r#"{"rules":[
+        {"id":"safety.fire","domain":"safety","priority":9300,
+         "triggers":{"keywords":["fire"],"phrases":["house fire"]},
+         "responses":["Get out now."]},
+        {"id":"greet.hello","domain":"greet","priority":100,
+         "triggers":{"keywords":["hi","hello"],"phrases":["good morning"]},
+         "responses":["Hello!","Hi there!"]},
+        {"id":"orders.track","domain":"orders","priority":500,
+         "triggers":{"phrases":["track my order"],"regex":["order\\s+[A-Z0-9-]+"]},
+         "slot_extractors":[{"slot":"order_id","pattern":"\\b([a-z]+-\\d+)\\b","group":1}],
+         "memory_writes":[{"op":"set_slot_from","slot":"order_id","from_slot":"order_id"}],
+         "responses":["Order {order_id} is on its way."]},
+        {"id":"billing.paid","domain":"billing","priority":400,
+         "triggers":{"keywords":["paid"],"phrases":["i already paid","already paid"]},
+         "avoid":["refund"],
+         "responses":["Noted as paid."]},
+        {"id":"plan.cheap","domain":"plan","priority":200,
+         "triggers":{"keywords":["plan"]},
+         "all_of":[["cheap","plan"],["switch","plan"]],
+         "responses":["The cheap plan is $5."]},
+        {"id":"chat.fallback","domain":"chat",
+         "triggers":{"keywords":["blah"]},
+         "responses":["Hmm."]}
+    ]}"#;
+
+    #[test]
+    fn lily_feature_pack_roundtrip_identical() {
+        let json_engine = Engine::from_pack_json(LILY_FEATURE_PACK).expect("pack compiles");
+        let lily_engine = lily_roundtrip(LILY_FEATURE_PACK);
+        assert_eq!(lily_engine.rule_count(), json_engine.rule_count());
+
+        let script = [
+            "fire fire",                    // safety band wins outright
+            "hi there",                     // greeting (first template)
+            "track my order XY-99",               // slot extraction + interpolation
+            "i already paid in full",       // avoid[] does not trigger here
+            "i want a refund",              // avoid[] kills billing.paid
+            "cheap plan switch",            // all_of group
+            "zzzznotaword",                 // escalate: true
+            "hello again",                  // still fine after escalation
+        ];
+        let mut sj = SessionMemory::new();
+        let mut sl = SessionMemory::new();
+        for input in script {
+            let a = json_engine.respond(&mut sj, input);
+            let b = lily_engine.respond(&mut sl, input);
+            assert_eq!(response_sig(&a), response_sig(&b), "input: {input:?}");
+        }
+        // Slots captured identically on both sides.
+        assert_eq!(sj.slot("order_id"), Some("xy-99"));
+        assert_eq!(sl.slot("order_id"), Some("xy-99"));
+    }
+
+    #[test]
+    fn lily_domain_pack_parity_across_eval_suite() {
+        let json_text = include_str!("../../../examples/domain-support-50.json");
+        let json_engine = Engine::from_pack_json(json_text).expect("domain pack compiles");
+        let bytes = json_engine.to_lily_bytes().expect("lily encode");
+        let lily_engine = Engine::from_lily_bytes(&bytes).expect("lily decode");
+
+        let evals = include_str!("../../../examples/domain-support-evals.jsonl");
+        let mut turns = 0usize;
+        for (lineno, line) in evals.lines().enumerate() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let case: serde_json::Value =
+                serde_json::from_str(line).unwrap_or_else(|e| panic!("evals line {}: {e}", lineno + 1));
+            let inputs: Vec<String> = match case.get("turns") {
+                Some(serde_json::Value::Array(turns)) => turns
+                    .iter()
+                    .map(|t| t.get("input").and_then(|v| v.as_str()).unwrap_or("").to_string())
+                    .collect(),
+                _ => vec![case
+                    .get("input")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string()],
+            };
+            let mut sj = SessionMemory::new();
+            let mut sl = SessionMemory::new();
+            for input in inputs {
+                let a = json_engine.respond(&mut sj, &input);
+                let b = lily_engine.respond(&mut sl, &input);
+                assert_eq!(response_sig(&a), response_sig(&b), "line {} input {input:?}", lineno + 1);
+                turns += 1;
+            }
+        }
+        assert!(turns >= 100, "eval suite should cover many turns, saw {turns}");
+    }
+
+    #[test]
+    fn lily_save_load_roundtrip_and_from_file_autodetect() {
+        let dir = std::env::temp_dir().join(format!("spiderlily-lily-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let lily_path = dir.join("pack.lily");
+        let json_path = dir.join("pack.json");
+
+        let engine = sample();
+        engine.save_lily(&lily_path).expect("lily save");
+
+        // from_file auto-detects .lily via magic bytes.
+        let loaded = Engine::from_file(&lily_path).expect("lily load");
+        let mut s1 = SessionMemory::new();
+        let mut s2 = SessionMemory::new();
+        for input in ["hello", "my name is sam", "what is my name", "zzz-no-match"] {
+            let a = engine.respond(&mut s1, input);
+            let b = loaded.respond(&mut s2, input);
+            assert_eq!(response_sig(&a), response_sig(&b), "input: {input:?}");
+        }
+
+        // from_file still parses plain JSON packs.
+        std::fs::write(&json_path, r#"{"rules":[{"id":"a.b","domain":"x","responses":["hi"]}]}"#)
+            .expect("write json");
+        let from_json = Engine::from_file(&json_path).expect("json load");
+        assert_eq!(from_json.rule_count(), 1);
+
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

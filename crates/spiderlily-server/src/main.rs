@@ -12,7 +12,7 @@ use spiderlily_server::AppState;
 
 const USAGE: &str = "\
 Usage:
-  spiderlily-server create-tenant --name <name> [--upstream-url <url>] [--data-dir <dir>]
+  spiderlily-server create-tenant --name <name> [--upstream-url <url>] [--route <domain>=<url> ...] [--default-route <url>] [--data-dir <dir>]
   spiderlily-server serve [--bind <addr:port>] [--data-dir <dir>]
 
 Commands:
@@ -21,6 +21,8 @@ Commands:
 
 Options:
   --data-dir <dir>       Tenant/pack/escalation storage (default: ./data)
+  --route <domain>=<url> Per-domain escalation route (repeatable)
+  --default-route <url>  Catch-all escalation upstream
   -h, --help             Show this help";
 
 fn main() -> ExitCode {
@@ -39,11 +41,24 @@ fn run(args: Vec<String>) -> Result<(), String> {
         Some("create-tenant") => {
             let mut name: Option<String> = None;
             let mut upstream_url: Option<String> = None;
+            let mut routes: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+            let mut default_route: Option<String> = None;
             let mut data_dir = PathBuf::from("./data");
             while let Some(arg) = args.next() {
                 match arg.as_str() {
                     "--name" => name = Some(next_value(&mut args, "--name")?),
                     "--upstream-url" => upstream_url = Some(next_value(&mut args, "--upstream-url")?),
+                    "--route" => {
+                        let spec = next_value(&mut args, "--route")?;
+                        let (domain, url) = spec.split_once('=').ok_or_else(|| {
+                            format!("--route expects <domain>=<url>, got {spec:?}\n\n{USAGE}")
+                        })?;
+                        if domain.trim().is_empty() || url.trim().is_empty() {
+                            return Err(format!("--route expects <domain>=<url>, got {spec:?}\n\n{USAGE}"));
+                        }
+                        routes.insert(domain.trim().to_lowercase(), url.trim().to_string());
+                    }
+                    "--default-route" => default_route = Some(next_value(&mut args, "--default-route")?),
                     "--data-dir" => data_dir = PathBuf::from(next_value(&mut args, "--data-dir")?),
                     "-h" | "--help" => {
                         println!("{USAGE}");
@@ -59,7 +74,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 .map_err(|e| format!("cannot start runtime: {e}"))?;
             rt.block_on(async move {
                 let state = AppState::load(&data_dir).await?;
-                let (tenant_id, api_key) = state.create_tenant(&name, upstream_url).await?;
+                let (tenant_id, api_key) = state.create_tenant(&name, upstream_url, routes, default_route).await?;
                 println!("tenant_id: {tenant_id}");
                 println!("api_key:   {api_key}");
                 println!("(store the key now: only its SHA-256 hash is kept in tenants.json)");

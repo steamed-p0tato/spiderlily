@@ -99,9 +99,16 @@ cargo run -p spiderlily-cli --bin lily
 #   bottom-docked input, auto-suggesting /, scrollable history,
 #   /help /reset /slots /rules [filter] /threshold <0-1> /load <pack> /exit
 #   --plain forces the old line REPL (also used automatically for pipes)
+#   /load accepts JSON or compiled .lily packs; escalated turns are forwarded
+#   to --upstream-url when set (env SPIDERLILY_UPSTREAM_URL)
 
 # Single-shot query (no TUI)
 cargo run -p spiderlily-cli --bin lily -- -p "track my order ord-123456" -v
+
+# Compiled packs: pre-index once, cold-load ~2.5x faster (10 MB vs 5.8 MB for
+# the 4880-rule bench pack — indexes included, replies bit-identical)
+cargo run -p spiderlily-cli --bin lily -- compile examples/domain-support-50.json
+cargo run -p spiderlily-cli -- --rules examples/domain-support-50.lily --eval examples/domain-support-evals.jsonl
 
 # Classic line REPL
 cargo run -p spiderlily-cli -- --rules examples/sample-pack.json [-v]
@@ -129,25 +136,37 @@ plus an OpenAI-compatible endpoint with upstream escalation forwarding:
 ```sh
 # Mint a tenant (prints the raw key once; only its hash is stored)
 cargo run -p spiderlily-server -- create-tenant --name acme
+#   optional escalation routing at creation:
+#   --upstream-url <url> (legacy catch-all) --route <domain>=<url> (repeatable)
+#   --default-route <url> (catch-all when no domain route matches)
 
 # Serve (tenants, packs, escalation logs under ./data, single binary, no DB)
 cargo run -p spiderlily-server -- serve --bind 0.0.0.0:3000
 
 # From anywhere: point lily at it, deploy a pack, check stats
 lily login --url https://api.example.com --key <sl_live_...>
-lily deploy examples/domain-support-50.json   # validated locally, then PUT /v1/packs
+lily deploy examples/domain-support-50.json   # or a compiled .lily file
 lily stats                                    # rules · hits · escalations · hit rate
 ```
 
 Key endpoints (all `Authorization: Bearer <key>` except `/health`):
 `POST /v1/respond`, `POST /v1/chat/completions` (OpenAI shape +
 `X-Spiderlily-Hit/Rule` headers; misses forward to the tenant upstream or
-return a clean escalation payload), `PUT /v1/packs` (validate → compile →
-atomic swap), `GET /v1/stats`.
+return a clean escalation payload), `PUT /v1/packs` (accepts JSON or compiled
+`.lily`, sniffed via magic bytes; validate → compile → persist in its own
+format → atomic swap), `PUT /v1/routes` + `GET /v1/routes` (per-domain
+escalation routing), `GET /v1/stats`.
+
+Escalation routing precedence for `/v1/chat/completions` misses:
+per-request `X-Upstream-URL` header → per-domain route (best-match rule
+domain, scored on a scratch session) → tenant `default_route` → legacy
+`--upstream-url` → clean `spiderlily.escalation` payload. `PUT /v1/routes`
+takes `{"routes": {domain: url}, "default_route": url}` (absent fields are
+kept; `""` clears the default); domains are matched case-insensitively.
 
 ## Build / test
 
 ```sh
-cargo test --workspace     # 94 tests: core + CLI/TUI/cloud + server integration
-cargo clippy --workspace
+cargo test --workspace     # 125 tests: core + CLI/TUI/cloud + server integration
+cargo clippy --workspace --all-targets
 ```

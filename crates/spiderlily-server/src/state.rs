@@ -29,6 +29,13 @@ pub struct TenantRecord {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upstream_url: Option<String>,
+    /// Per-domain escalation routes: rule domain -> upstream base URL.
+    /// Empty (the default) disables domain routing.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub routes: HashMap<String, String>,
+    /// Catch-all escalation upstream when no domain route matches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_route: Option<String>,
     pub created_at: u64,
 }
 
@@ -89,6 +96,10 @@ pub struct Tenant {
     pub id: String,
     pub name: String,
     pub upstream_url: RwLock<Option<String>>,
+    /// Per-domain escalation routes (domain -> upstream base URL).
+    routes: RwLock<HashMap<String, String>>,
+    /// Catch-all escalation upstream when no domain route matches.
+    default_route: RwLock<Option<String>>,
     engine: RwLock<Arc<Engine>>,
     sessions: Mutex<HashMap<String, CachedSession>>,
     pub hits: AtomicU64,
@@ -97,11 +108,20 @@ pub struct Tenant {
 }
 
 impl Tenant {
-    fn new(id: String, name: String, upstream_url: Option<String>, engine: Engine) -> Self {
+    fn new(
+        id: String,
+        name: String,
+        upstream_url: Option<String>,
+        routes: HashMap<String, String>,
+        default_route: Option<String>,
+        engine: Engine,
+    ) -> Self {
         Self {
             id,
             name,
             upstream_url: RwLock::new(upstream_url),
+            routes: RwLock::new(routes),
+            default_route: RwLock::new(default_route),
             engine: RwLock::new(Arc::new(engine)),
             sessions: Mutex::new(HashMap::new()),
             hits: AtomicU64::new(0),
@@ -113,6 +133,46 @@ impl Tenant {
     /// Cheap snapshot of the current engine for a request.
     pub fn engine(&self) -> Arc<Engine> {
         self.engine.read().expect("engine lock").clone()
+    }
+
+    /// True when at least one per-domain escalation route is configured.
+    /// The chat path only pays for the candidate-domain probe in this case.
+    pub fn has_domain_routes(&self) -> bool {
+        !self.routes.read().expect("routes lock").is_empty()
+    }
+
+    /// Deterministic escalation route for `domain` (the best-match rule's
+    /// domain, or `None` when nothing matched): domain route first, then the
+    /// tenant default route, then the legacy per-tenant upstream URL.
+    /// Per-request `X-Upstream-URL` headers override all of these (handled in
+    /// the route layer).
+    pub fn resolve_route(&self, domain: Option<&str>) -> Option<String> {
+        if let Some(d) = domain {
+            // Keys are stored lowercased (see route validation); match that.
+            let key = d.trim().to_lowercase();
+            if let Some(url) = self.routes.read().expect("routes lock").get(&key) {
+                return Some(url.clone());
+            }
+        }
+        if let Some(url) = self.default_route.read().expect("default route lock").clone() {
+            return Some(url);
+        }
+        self.upstream_url.read().expect("upstream lock").clone()
+    }
+
+    /// Snapshot of the routing table for `GET /v1/routes`.
+    pub fn route_table(&self) -> (HashMap<String, String>, Option<String>, Option<String>) {
+        (
+            self.routes.read().expect("routes lock").clone(),
+            self.default_route.read().expect("default route lock").clone(),
+            self.upstream_url.read().expect("upstream lock").clone(),
+        )
+    }
+
+    /// Replace the routing table (validated by the caller).
+    pub fn set_routes(&self, routes: HashMap<String, String>, default_route: Option<String>) {
+        *self.routes.write().expect("routes lock") = routes;
+        *self.default_route.write().expect("default route lock") = default_route;
     }
 
     /// Validate + compile first, then atomically swap the live engine.
@@ -191,7 +251,52 @@ impl AppState {
     }
 
     pub fn pack_path(&self, tenant_id: &str) -> PathBuf {
+        // Back-compat alias: the JSON path (new code should use
+        // [`AppState::pack_json_path`] / [`AppState::pack_lily_path`]).
+        self.pack_json_path(tenant_id)
+    }
+
+    /// Persisted JSON pack path for a tenant.
+    pub fn pack_json_path(&self, tenant_id: &str) -> PathBuf {
         self.packs_dir().join(format!("{tenant_id}.json"))
+    }
+
+    /// Persisted compiled (`.lily`) pack path for a tenant.
+    pub fn pack_lily_path(&self, tenant_id: &str) -> PathBuf {
+        self.packs_dir().join(format!("{tenant_id}.lily"))
+    }
+
+    /// The pack file actually on disk for a tenant, if any. A compiled
+    /// `.lily` pack wins when both formats are present (a deploy removes the
+    /// other format, so both only coexist via manual intervention).
+    pub fn find_pack_file(&self, tenant_id: &str) -> Option<(PathBuf, bool)> {
+        let lily = self.pack_lily_path(tenant_id);
+        if lily.is_file() {
+            return Some((lily, true));
+        }
+        let json = self.pack_json_path(tenant_id);
+        if json.is_file() {
+            return Some((json, false));
+        }
+        None
+    }
+
+    /// Persist raw pack bytes in the matching format and remove the stale
+    /// file of the other format, so restarts load exactly what was deployed.
+    pub async fn persist_pack(&self, tenant_id: &str, is_lily: bool, bytes: &[u8]) -> Result<(), String> {
+        let (keep, drop_other) = if is_lily {
+            (self.pack_lily_path(tenant_id), self.pack_json_path(tenant_id))
+        } else {
+            (self.pack_json_path(tenant_id), self.pack_lily_path(tenant_id))
+        };
+        tokio::fs::write(&keep, bytes)
+            .await
+            .map_err(|e| format!("cannot persist pack to {}: {e}", keep.display()))?;
+        // Best effort: a missing file is the common case.
+        if drop_other.is_file() {
+            let _ = tokio::fs::remove_file(&drop_other).await;
+        }
+        Ok(())
     }
 
     /// Load `tenants.json` + every persisted pack. Warns and skips tenants
@@ -212,24 +317,47 @@ impl AppState {
         };
         let mut tenants = HashMap::new();
         for (key_hash, record) in file.tenants {
-            let pack_path = data_dir.join("packs").join(format!("{}.json", record.tenant_id));
-            let pack_json = match tokio::fs::read_to_string(&pack_path).await {
-                Ok(text) => text,
+            let packs = data_dir.join("packs");
+            let lily = packs.join(format!("{}.lily", record.tenant_id));
+            let json = packs.join(format!("{}.json", record.tenant_id));
+            // Compiled packs win when both formats are present.
+            let pack = if lily.is_file() { lily } else { json };
+            let pack_bytes = match tokio::fs::read(&pack).await {
+                Ok(b) => b,
                 Err(e) => {
                     eprintln!(
                         "warning: skipping tenant {} ({}): cannot read pack {}: {e}",
                         record.tenant_id,
                         record.name,
-                        pack_path.display()
+                        pack.display()
                     );
                     continue;
                 }
             };
-            match Engine::from_pack_json(&pack_json) {
+            // Sniff the format: `LILY` magic loads as compiled binary,
+            // anything else parses as JSON.
+            let engine = if spiderlily_core::is_lily_bytes(&pack_bytes) {
+                Engine::from_lily_bytes(&pack_bytes)
+            } else {
+                match std::str::from_utf8(&pack_bytes) {
+                    Ok(text) => Engine::from_pack_json(text),
+                    Err(_) => Err(spiderlily_core::EngineError::Parse(
+                        "pack is not valid UTF-8 JSON".to_string(),
+                    )),
+                }
+            };
+            match engine {
                 Ok(engine) => {
                     tenants.insert(
                         key_hash,
-                        Arc::new(Tenant::new(record.tenant_id, record.name, record.upstream_url, engine)),
+                        Arc::new(Tenant::new(
+                            record.tenant_id,
+                            record.name,
+                            record.upstream_url,
+                            record.routes,
+                            record.default_route,
+                            engine,
+                        )),
                     );
                 }
                 Err(e) => {
@@ -256,6 +384,8 @@ impl AppState {
         self: &Arc<Self>,
         name: &str,
         upstream_url: Option<String>,
+        routes: HashMap<String, String>,
+        default_route: Option<String>,
     ) -> Result<(String, String), String> {
         let tenant_id = format!("tn_{}", &hex_encode(&rand_id())[..8]);
         let api_key = generate_api_key();
@@ -264,6 +394,8 @@ impl AppState {
             tenant_id: tenant_id.clone(),
             name: name.to_string(),
             upstream_url: upstream_url.clone(),
+            routes: routes.clone(),
+            default_route: default_route.clone(),
             created_at: unix_now(),
         };
         // Insert a placeholder pack so the tenant exists immediately; the
@@ -296,7 +428,7 @@ impl AppState {
             }
             tenants.insert(
                 key_hash.clone(),
-                Arc::new(Tenant::new(tenant_id.clone(), name.to_string(), upstream_url, engine)),
+                Arc::new(Tenant::new(tenant_id.clone(), name.to_string(), upstream_url, routes, default_route, engine)),
             );
         }
         // Persisted under the write lock above is released first: file I/O
@@ -310,10 +442,43 @@ impl AppState {
         // Persist the placeholder pack so boot reloads the tenant.
         let pack_json = serde_json::to_string_pretty(&placeholder_pack_json())
             .map_err(|e| format!("cannot serialize placeholder pack: {e}"))?;
-        tokio::fs::write(self.pack_path(&tenant_id), pack_json)
+        tokio::fs::write(self.pack_json_path(&tenant_id), pack_json)
             .await
             .map_err(|e| format!("cannot write pack file: {e}"))?;
         Ok((tenant_id, api_key))
+    }
+
+    /// Replace a tenant's escalation routing table and persist `tenants.json`.
+    /// Returns the tenant, or an error when the id is unknown.
+    pub async fn set_tenant_routes(
+        self: &Arc<Self>,
+        tenant_id: &str,
+        routes: HashMap<String, String>,
+        default_route: Option<String>,
+    ) -> Result<Arc<Tenant>, String> {
+        let tenant = self
+            .tenants
+            .read()
+            .expect("tenants lock")
+            .values()
+            .find(|t| t.id == tenant_id)
+            .cloned()
+            .ok_or_else(|| format!("unknown tenant: {tenant_id}"))?;
+        tenant.set_routes(routes.clone(), default_route.clone());
+        // Re-read + patch under no in-memory lock across the awaits.
+        let mut file = self.read_tenants_file().await?;
+        match file.tenants.values_mut().find(|r| r.tenant_id == tenant_id) {
+            Some(record) => {
+                record.routes = routes;
+                record.default_route = default_route;
+            }
+            None => return Err(format!("unknown tenant: {tenant_id}")),
+        }
+        let text = serde_json::to_string_pretty(&file).map_err(|e| format!("cannot serialize tenants: {e}"))?;
+        tokio::fs::write(self.tenants_path(), text)
+            .await
+            .map_err(|e| format!("cannot write tenants file: {e}"))?;
+        Ok(tenant)
     }
 
     async fn read_tenants_file(&self) -> Result<TenantsFile, String> {

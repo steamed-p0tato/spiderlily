@@ -9,6 +9,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use serde::{Deserialize, Serialize};
+
 /// One normalized line.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Normalized {
@@ -27,9 +29,10 @@ pub struct Normalized {
 /// hash lookups) instead of scanning the whole vocabulary — at full-pack
 /// scale (14,986 words) that replaces a ~470µs/token scan with O(1)-ish
 /// lookups. Candidates from the index are still verified with an exact
-/// 1-edit check, and correction stays conservative: exactly one
-/// vocabulary word one edit away, or nothing.
-#[derive(Debug, Clone)]
+/// 1-edit check, and correction stays conservative: exactly one vocabulary
+/// word one edit away, or nothing.
+/// [`serde`] support is for the compiled `.lily` pack format only.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypoIndex {
     /// Vocabulary words by index (deduplicated).
     words: Vec<String>,

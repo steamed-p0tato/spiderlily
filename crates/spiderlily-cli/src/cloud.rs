@@ -61,12 +61,44 @@ fn save_config(cfg: &CloudConfig) -> Result<PathBuf, String> {
 
 fn client() -> Result<reqwest::blocking::Client, String> {
     reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
         .build()
         .map_err(|e| format!("cannot build HTTP client: {e}"))
 }
 
 fn api_url(base: &str, path: &str) -> String {
     format!("{}{}", base.trim_end_matches('/'), path)
+}
+
+/// Forward one escalated turn to an upstream server's OpenAI-compatible
+/// endpoint, returning the upstream assistant message. Used by `-p`,
+/// `--plain`, and the TUI when `--upstream-url` (or the env fallback) is set.
+pub fn forward_chat_blocking(base_url: &str, key: Option<&str>, input: &str) -> Result<String, String> {
+    let client = client()?;
+    let body = serde_json::json!({
+        "model": "spiderlily",
+        "messages": [{ "role": "user", "content": input }],
+    });
+    let mut req = client.post(api_url(base_url, "/v1/chat/completions")).json(&body);
+    if let Some(k) = key {
+        if !k.trim().is_empty() {
+            req = req.bearer_auth(k.trim());
+        }
+    }
+    let resp = req.send().map_err(|e| format!("upstream request failed: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("upstream returned HTTP {}", resp.status()));
+    }
+    let value: serde_json::Value =
+        resp.json().map_err(|e| format!("cannot parse upstream response: {e}"))?;
+    value
+        .get("choices")
+        .and_then(|c| c.get(0))
+        .and_then(|c| c.get("message"))
+        .and_then(|m| m.get("content"))
+        .and_then(|c| c.as_str())
+        .map(str::to_string)
+        .ok_or_else(|| "upstream response has no choices[0].message.content".to_string())
 }
 
 /// `lily login --url <https://...> --key <sl_live_...>`
@@ -106,7 +138,9 @@ pub fn login(url: &str, key: &str) -> i32 {
     }
 }
 
-/// `lily deploy <pack.json>` — validate locally, then `PUT /v1/packs`.
+/// `lily deploy <pack.json|.lily>` — validate locally, then `PUT /v1/packs`.
+/// The file is uploaded byte-for-byte (JSON or compiled `.lily`); the server
+/// sniffs the `LILY` magic to pick the decoder.
 pub fn deploy(pack_path: &str) -> i32 {
     let cfg = match load_config() {
         Ok(c) => c,
@@ -115,20 +149,42 @@ pub fn deploy(pack_path: &str) -> i32 {
             return 1;
         }
     };
-    let text = match std::fs::read_to_string(pack_path) {
-        Ok(t) => t,
+    let bytes = match std::fs::read(pack_path) {
+        Ok(b) => b,
         Err(e) => {
             eprintln!("error: cannot read pack {pack_path}: {e}");
             return 1;
         }
     };
     // Validate locally first: never push a pack that fails to compile.
-    let local = match spiderlily_core::Engine::from_pack_json(&text) {
-        Ok(e) => e,
-        Err(e) => {
-            eprintln!("error: pack rejected locally, not deploying: {e}");
-            return 1;
+    // Sniff `.lily` magic so compiled packs validate without a JSON round-trip.
+    let local = if spiderlily_core::is_lily_bytes(&bytes) {
+        match spiderlily_core::Engine::from_lily_bytes(&bytes) {
+            Ok(e) => e,
+            Err(e) => {
+                eprintln!("error: pack rejected locally, not deploying: {e}");
+                return 1;
+            }
         }
+    } else {
+        match std::str::from_utf8(&bytes) {
+            Ok(text) => match spiderlily_core::Engine::from_pack_json(text) {
+                Ok(e) => e,
+                Err(e) => {
+                    eprintln!("error: pack rejected locally, not deploying: {e}");
+                    return 1;
+                }
+            },
+            Err(_) => {
+                eprintln!("error: pack is not UTF-8 JSON or a .lily file: {pack_path}");
+                return 1;
+            }
+        }
+    };
+    let content_type = if spiderlily_core::is_lily_bytes(&bytes) {
+        "application/octet-stream"
+    } else {
+        "application/json"
     };
     let client = match client() {
         Ok(c) => c,
@@ -140,8 +196,8 @@ pub fn deploy(pack_path: &str) -> i32 {
     let resp = match client
         .put(api_url(&cfg.url, "/v1/packs"))
         .bearer_auth(&cfg.key)
-        .header("Content-Type", "application/json")
-        .body(text)
+        .header("Content-Type", content_type)
+        .body(bytes)
         .send()
     {
         Ok(r) => r,
@@ -301,7 +357,7 @@ fn cmd_deploy(rest: &[String]) -> i32 {
     while i < rest.len() {
         match rest[i].as_str() {
             "-h" | "--help" => {
-                println!("Usage: lily deploy <pack.json>");
+                println!("Usage: lily deploy <pack.json|.lily>");
                 return 0;
             }
             other if other.starts_with('-') => {
@@ -321,7 +377,7 @@ fn cmd_deploy(rest: &[String]) -> i32 {
     match pack {
         Some(p) => deploy(&p),
         None => {
-            eprintln!("error: usage: lily deploy <pack.json>");
+            eprintln!("error: usage: lily deploy <pack.json|.lily>");
             2
         }
     }

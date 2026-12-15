@@ -1,10 +1,17 @@
 //! SpiderLily CLI.
 //!
 //! Interactive TUI (default on a TTY):
-//!   `spiderlily [--rules <pack.json>] [-v] [--seed <u64>] [--threshold <f32>]`
+//!   `spiderlily [--rules <pack.json|.lily>] [-v] [--seed <u64>] [--threshold <f32>]`
 //!   `lily` is the same binary under the product name (built-in default pack).
 //!   Commands: `/help`, `/reset`, `/slots`, `/rules [filter]`,
-//!   `/threshold <0.0-1.0>`, `/load <path.json>`, `/exit`.
+//!   `/threshold <0.0-1.0>`, `/load <path.json|.lily>`, `/exit`.
+//!
+//! Compiled packs:
+//!   `lily compile <pack.json> [-o <out.lily>]` writes the pre-indexed binary
+//!   format; `--rules` and the TUI `/load` accept JSON or `.lily`.
+//!
+//! Escalated turns can be forwarded to an upstream server with
+//! `--upstream-url` (env `SPIDERLILY_UPSTREAM_URL`).
 //!
 //! Plain line REPL (pipes or `--plain`):
 //!   Commands: `/reset` clears session memory, `/exit` quits.
@@ -20,6 +27,7 @@
 //!   load/parse errors, 2 on bad arguments.
 
 use std::io::{BufRead, IsTerminal, Write};
+use std::path::Path;
 use std::process::ExitCode;
 
 use spiderlily_core::{Engine, SessionMemory};
@@ -34,20 +42,26 @@ const DEFAULT_PACK_LABEL: &str = "domain-support-50 (built-in)";
 
 const USAGE: &str = "\
 Usage:
-  spiderlily [--rules <pack.json>] [-v|--verbose] [--seed <u64>] [--threshold <f32>] [--plain]
-  spiderlily -p|--prompt <TEXT> [--rules <pack.json>] [-v]
-  spiderlily --rules <pack.json> --eval <evals.jsonl>
-  spiderlily --rules <pack.json> --eval <evals.jsonl> --bench-qps [N]
+  spiderlily [--rules <pack.json|.lily>] [-v|--verbose] [--seed <u64>] [--threshold <f32>] [--plain]
+  spiderlily -p|--prompt <TEXT> [--rules <pack.json|.lily>] [-v]
+  spiderlily --rules <pack.json|.lily> --eval <evals.jsonl>
+  spiderlily --rules <pack.json|.lily> --eval <evals.jsonl> --bench-qps [N]
   lily                                   same as spiderlily (built-in default pack)
+  lily compile <pack.json> [-o <out.lily>]
 
 Hosted server (spiderlily-server) cloud commands:
   lily login --url <https://...> --key <sl_live_...>
-  lily deploy <pack.json>
+  lily deploy <pack.json|.lily>
   lily stats
 
 Options:
-  --rules <pack.json>    Rule pack JSON (see schemas/rule_schema.json).
+  --rules <pack>         Rule pack: JSON (see schemas/rule_schema.json) or a
+                         compiled `.lily` file (see `lily compile`).
                          Omit to use the built-in default pack.
+  --upstream-url <url>   Forward escalated turns to this server's
+                         `/v1/chat/completions` (env: SPIDERLILY_UPSTREAM_URL).
+                         Applies to `-p`, `--plain`, and the TUI.
+  --upstream-key <key>   Bearer key for the upstream (env: SPIDERLILY_UPSTREAM_KEY).
   -p, --prompt <TEXT>    Single-shot non-TUI query: print one reply and exit
   --plain                Force the line-based REPL instead of the TUI
   --eval <evals.jsonl>   Batch-evaluate JSONL cases instead of the REPL
@@ -72,11 +86,13 @@ struct Config {
     bench_qps: Option<u64>,
     prompt: Option<String>,
     plain: bool,
+    upstream_url: Option<String>,
+    upstream_key: Option<String>,
 }
 
 /// `Ok(None)` means help was requested.
 fn parse_args(args: &[String]) -> Result<Option<Config>, String> {
-    let mut cfg = Config { rules: None, eval: None, verbose: false, seed: None, threshold: None, bench_qps: None, prompt: None, plain: false };
+    let mut cfg = Config { rules: None, eval: None, verbose: false, seed: None, threshold: None, bench_qps: None, prompt: None, plain: false, upstream_url: None, upstream_key: None };
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         let (flag, inline_val): (String, Option<String>) = match arg.split_once('=') {
@@ -101,6 +117,8 @@ fn parse_args(args: &[String]) -> Result<Option<Config>, String> {
             "-p" | "--prompt" => cfg.prompt = Some(value!("--prompt")),
             "--rules" => cfg.rules = Some(value!("--rules")),
             "--eval" => cfg.eval = Some(value!("--eval")),
+            "--upstream-url" => cfg.upstream_url = Some(value!("--upstream-url")),
+            "--upstream-key" => cfg.upstream_key = Some(value!("--upstream-key")),
             "--seed" => {
                 let v = value!("--seed");
                 cfg.seed = Some(v.parse::<u64>().map_err(|_| format!("--seed expects a u64, got {v:?}"))?);
@@ -134,6 +152,21 @@ fn parse_args(args: &[String]) -> Result<Option<Config>, String> {
             other => return Err(format!("unknown argument: {other}")),
         }
     }
+    // Flags win; env is the fallback so scripts can set a default upstream.
+    if cfg.upstream_url.is_none() {
+        cfg.upstream_url = std::env::var("SPIDERLILY_UPSTREAM_URL")
+            .or_else(|_| std::env::var("LILY_UPSTREAM_URL"))
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+    }
+    if cfg.upstream_key.is_none() {
+        cfg.upstream_key = std::env::var("SPIDERLILY_UPSTREAM_KEY")
+            .or_else(|_| std::env::var("LILY_UPSTREAM_KEY"))
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+    }
     Ok(Some(cfg))
 }
 
@@ -141,38 +174,163 @@ fn parse_args(args: &[String]) -> Result<Option<Config>, String> {
 struct LoadedPack {
     engine: Engine,
     label: String,
-    json: String,
+    /// Filesystem path the pack was loaded from, if any. `None` means the
+    /// built-in default pack. The TUI uses it for `/load` context only; the
+    /// live engine is the source of truth (JSON text is not retained, so
+    /// compiled `.lily` packs reload through [`Engine::from_file`]).
+    source: Option<String>,
     load_ms: f64,
 }
 
 fn load_engine(cfg: &Config) -> Result<LoadedPack, String> {
-    let (label, json) = match &cfg.rules {
-        Some(path) => (
-            path.clone(),
-            std::fs::read_to_string(path)
-                .map_err(|e| format!("cannot read rules {path}: {e}"))?,
-        ),
-        None => (DEFAULT_PACK_LABEL.to_string(), DEFAULT_PACK_JSON.to_string()),
-    };
     let started = std::time::Instant::now();
-    let mut engine = Engine::from_pack_json(&json)
-        .map_err(|e| format!("cannot load rules {label}: {e}"))?;
+    let (label, source, engine) = match &cfg.rules {
+        Some(path) => {
+            let engine = Engine::from_file(Path::new(path))
+                .map_err(|e| format!("cannot load rules {path}: {e}"))?;
+            (path.clone(), Some(path.clone()), engine)
+        }
+        None => (
+            DEFAULT_PACK_LABEL.to_string(),
+            None,
+            Engine::from_pack_json(DEFAULT_PACK_JSON)
+                .map_err(|e| format!("cannot load rules {DEFAULT_PACK_LABEL}: {e}"))?,
+        ),
+    };
     let load_ms = started.elapsed().as_secs_f64() * 1000.0;
+    let mut engine = engine;
     if let Some(t) = cfg.threshold {
         engine = engine.with_threshold(t);
     }
     if cfg.seed.is_some() {
         engine = engine.with_seed(cfg.seed);
     }
-    Ok(LoadedPack { engine, label, json, load_ms })
+    Ok(LoadedPack { engine, label, source, load_ms })
 }
 
-fn run_prompt(engine: &Engine, input: &str, verbose: bool) -> i32 {
+/// `lily compile <pack.json> [-o <out.lily>]`: validate a pack and write the
+/// compiled `.lily` binary. Returns `None` when `args` is not a compile
+/// invocation (caller falls through to flag parsing).
+fn dispatch_compile(args: &[String]) -> Option<ExitCode> {
+    let (cmd, rest) = args.split_first()?;
+    if *cmd != "compile" {
+        return None;
+    }
+    Some(ExitCode::from(cmd_compile(rest) as u8))
+}
+
+fn cmd_compile(rest: &[String]) -> i32 {
+    let mut input: Option<String> = None;
+    let mut output: Option<String> = None;
+    let mut i = 0;
+    while i < rest.len() {
+        match rest[i].as_str() {
+            "-h" | "--help" => {
+                println!("Usage: lily compile <pack.json> [-o <out.lily>]");
+                return 0;
+            }
+            "-o" | "--output" => {
+                i += 1;
+                match rest.get(i) {
+                    Some(v) => output = Some(v.clone()),
+                    None => {
+                        eprintln!("error: missing value for -o");
+                        return 2;
+                    }
+                }
+            }
+            other if other.starts_with('-') => {
+                eprintln!("error: unknown argument for compile: {other}");
+                return 2;
+            }
+            other => {
+                if input.is_some() {
+                    eprintln!("error: `lily compile` takes exactly one input pack");
+                    return 2;
+                }
+                input = Some(other.to_string());
+            }
+        }
+        i += 1;
+    }
+    let input = match input {
+        Some(p) => p,
+        None => {
+            eprintln!("error: usage: lily compile <pack.json> [-o <out.lily>]");
+            return 2;
+        }
+    };
+    let output = match output {
+        Some(o) => o,
+        None => {
+            let p = Path::new(&input);
+            match p.extension().and_then(|e| e.to_str()) {
+                Some(ext) if !ext.eq_ignore_ascii_case("lily") => {
+                    p.with_extension("lily").to_string_lossy().into_owned()
+                }
+                _ => {
+                    eprintln!("error: refusing to overwrite {input}: pass -o <out.lily> explicitly");
+                    return 2;
+                }
+            }
+        }
+    };
+    let engine = match Engine::from_file(Path::new(&input)) {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("error: cannot load pack {input}: {e}");
+            return 1;
+        }
+    };
+    let bytes = match engine.to_lily_bytes() {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("error: cannot compile pack: {e}");
+            return 1;
+        }
+    };
+    if let Some(parent) = Path::new(&output).parent() {
+        if !parent.as_os_str().is_empty() {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                eprintln!("error: cannot create {}: {e}", parent.display());
+                return 1;
+            }
+        }
+    }
+    if let Err(e) = std::fs::write(&output, &bytes) {
+        eprintln!("error: cannot write {output}: {e}");
+        return 1;
+    }
+    println!(
+        "compiled {} rule(s): {input} -> {output} ({} bytes)",
+        engine.rule_count(),
+        bytes.len()
+    );
+    0
+}
+
+fn run_prompt(
+    engine: &Engine,
+    input: &str,
+    verbose: bool,
+    upstream_url: Option<&str>,
+    upstream_key: Option<&str>,
+) -> i32 {
     let mut session = SessionMemory::new();
     let resp = engine.respond(&mut session, input);
     match &resp.reply {
         Some(reply) => println!("{reply}"),
-        None => println!("(escalated: no confident rule matched)"),
+        None => {
+            // Escalated locally: try the upstream before giving up.
+            match forward_if_configured(upstream_url, upstream_key, input) {
+                Some(Ok(reply)) => println!("{reply}"),
+                Some(Err(e)) => {
+                    eprintln!("warning: upstream forward failed: {e}");
+                    println!("(escalated: no confident rule matched)");
+                }
+                None => println!("(escalated: no confident rule matched)"),
+            }
+        }
     }
     if verbose {
         println!(
@@ -186,7 +344,24 @@ fn run_prompt(engine: &Engine, input: &str, verbose: bool) -> i32 {
     0
 }
 
-fn repl(engine: Engine, verbose: bool) -> i32 {
+/// Forward one escalated turn when an upstream is configured.
+/// Returns `None` when no upstream URL is set (caller keeps the local
+/// escalation path).
+fn forward_if_configured(
+    upstream_url: Option<&str>,
+    upstream_key: Option<&str>,
+    input: &str,
+) -> Option<Result<String, String>> {
+    let url = upstream_url.filter(|u| !u.trim().is_empty())?;
+    Some(cloud::forward_chat_blocking(url, upstream_key, input))
+}
+
+fn repl(
+    engine: Engine,
+    verbose: bool,
+    upstream_url: Option<String>,
+    upstream_key: Option<String>,
+) -> i32 {
     let mut session = SessionMemory::new();
     let stdin = std::io::stdin();
     let mut reader = stdin.lock();
@@ -216,7 +391,14 @@ fn repl(engine: Engine, verbose: bool) -> i32 {
         let resp = engine.respond(&mut session, input);
         match &resp.reply {
             Some(reply) => println!("bot> {reply}"),
-            None => println!("bot> (escalated: no confident rule matched)"),
+            None => match forward_if_configured(upstream_url.as_deref(), upstream_key.as_deref(), input) {
+                Some(Ok(reply)) => println!("bot> {reply}"),
+                Some(Err(e)) => {
+                    eprintln!("warning: upstream forward failed: {e}");
+                    println!("bot> (escalated: no confident rule matched)");
+                }
+                None => println!("bot> (escalated: no confident rule matched)"),
+            },
         }
         if verbose {
             println!(
@@ -512,6 +694,10 @@ fn run_bench_qps(engine: &Engine, path: &str, measured: u64) -> Result<BenchRepo
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Local subcommands bypass flag parsing entirely.
+    if let Some(code) = dispatch_compile(&args) {
+        return code;
+    }
     // Cloud subcommands bypass flag parsing entirely.
     if let Some(code) = cloud::dispatch(&args) {
         return ExitCode::from(code as u8);
@@ -572,14 +758,31 @@ fn main() -> ExitCode {
         };
     }
     if let Some(prompt) = &cfg.prompt {
-        return ExitCode::from(run_prompt(&engine, prompt, cfg.verbose) as u8);
+        return ExitCode::from(
+            run_prompt(
+                &engine,
+                prompt,
+                cfg.verbose,
+                cfg.upstream_url.as_deref(),
+                cfg.upstream_key.as_deref(),
+            ) as u8,
+        );
     }
     // Interactive TTY (and no --plain) gets the TUI; pipes keep the line REPL.
     if !cfg.plain && std::io::stdin().is_terminal() {
-        let meta = tui::PackMeta { label: loaded.label, json: loaded.json };
-        return ExitCode::from(tui::run(engine, cfg.seed, meta, loaded.load_ms) as u8);
+        let meta = tui::PackMeta { label: loaded.label, source: loaded.source };
+        return ExitCode::from(
+            tui::run(
+                engine,
+                cfg.seed,
+                meta,
+                loaded.load_ms,
+                cfg.upstream_url,
+                cfg.upstream_key,
+            ) as u8,
+        );
     }
-    ExitCode::from(repl(engine, cfg.verbose) as u8)
+    ExitCode::from(repl(engine, cfg.verbose, cfg.upstream_url, cfg.upstream_key) as u8)
 }
 
 #[cfg(test)]
@@ -701,5 +904,108 @@ mod tests {
         assert_eq!(base(&["--bench-qps=3000"]).bench_qps, Some(3000));
         assert_eq!(base(&["--bench-qps"]).bench_qps, Some(50_000), "bare flag defaults to 50k");
         assert_eq!(base(&[]).bench_qps, None);
+    }
+
+    #[test]
+    fn upstream_flag_parsing() {
+        let cfg = parse_args(&[
+            "--upstream-url".into(),
+            "http://up.test".into(),
+            "--upstream-key=secret".into(),
+        ])
+        .unwrap()
+        .expect("config");
+        assert_eq!(cfg.upstream_url.as_deref(), Some("http://up.test"));
+        assert_eq!(cfg.upstream_key.as_deref(), Some("secret"));
+
+        assert!(parse_args(&["--upstream-url".into()]).is_err(), "--upstream-url needs a value");
+        assert!(parse_args(&["--upstream-key".into()]).is_err(), "--upstream-key needs a value");
+    }
+
+    #[test]
+    fn forward_helper_is_none_without_url() {
+        assert!(forward_if_configured(None, None, "hi").is_none());
+        assert!(forward_if_configured(Some(""), None, "hi").is_none());
+        assert!(forward_if_configured(Some("   "), Some("k"), "hi").is_none());
+    }
+
+    fn compile_strs(parts: &[&str]) -> Vec<String> {
+        parts.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn compile_pack_json() -> &'static str {
+        r#"{"rules":[{"id":"a.b","domain":"a","triggers":{"keywords":["hello"]},"responses":["hi"]}]}"#
+    }
+
+    fn compile_tmp(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "spiderlily-compile-test-{name}-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        dir
+    }
+
+    #[test]
+    fn dispatch_compile_ignores_other_commands() {
+        assert_eq!(dispatch_compile(&[]), None);
+        assert_eq!(dispatch_compile(&compile_strs(&["--rules"])), None);
+        assert_eq!(dispatch_compile(&compile_strs(&["-p", "hi"])), None);
+        // `compile --help` is a compile invocation (exit 0).
+        let code = dispatch_compile(&compile_strs(&["compile", "--help"])).expect("compile dispatch");
+        assert_eq!(code, ExitCode::from(0));
+    }
+
+    #[test]
+    fn compile_writes_lily_pack() {
+        let dir = compile_tmp("ok");
+        let input = dir.join("pack.json");
+        let output = dir.join("out.lily");
+        std::fs::write(&input, compile_pack_json()).expect("write pack");
+        let args = compile_strs(&[input.to_str().unwrap(), "-o", output.to_str().unwrap()]);
+        assert_eq!(cmd_compile(&args), 0);
+        let bytes = std::fs::read(&output).expect("read .lily");
+        assert!(spiderlily_core::is_lily_bytes(&bytes), "must start with LILY magic");
+        let engine = spiderlily_core::Engine::from_file(&output).expect("reload compiled pack");
+        assert_eq!(engine.rule_count(), 1);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn compile_defaults_extension_to_lily() {
+        let dir = compile_tmp("ext");
+        let input = dir.join("pack.json");
+        std::fs::write(&input, compile_pack_json()).expect("write pack");
+        assert_eq!(cmd_compile(&compile_strs(&[input.to_str().unwrap()])), 0);
+        assert!(dir.join("pack.lily").is_file(), "sibling .lily written by default");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn compile_rejects_bad_usage() {
+        assert_eq!(cmd_compile(&[]), 2, "input is required");
+        assert_eq!(cmd_compile(&compile_strs(&["a.json", "b.json"])), 2, "exactly one input");
+        assert_eq!(cmd_compile(&compile_strs(&["--nope"])), 2, "unknown flag");
+        assert_eq!(cmd_compile(&compile_strs(&["-o"])), 2, "-o needs a value");
+        assert_eq!(
+            cmd_compile(&compile_strs(&["/nonexistent-dir-xyz/pack.json"])),
+            1,
+            "missing input is a load error, not usage"
+        );
+    }
+
+    #[test]
+    fn compile_refuses_implicit_lily_overwrite() {
+        let dir = compile_tmp("overwrite");
+        let input = dir.join("pack.lily");
+        let engine = spiderlily_core::Engine::from_pack_json(compile_pack_json()).expect("pack compiles");
+        engine.save_lily(&input).expect("save .lily");
+        // No -o and an input that already ends in .lily: refuse to overwrite.
+        assert_eq!(cmd_compile(&compile_strs(&[input.to_str().unwrap()])), 2);
+        // Explicit -o re-compiles fine.
+        let output = dir.join("again.lily");
+        let args = compile_strs(&[input.to_str().unwrap(), "-o", output.to_str().unwrap()]);
+        assert_eq!(cmd_compile(&args), 0);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

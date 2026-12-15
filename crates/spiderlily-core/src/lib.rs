@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 pub mod engine;
 pub mod normalizer;
 
-pub use engine::{Engine, EngineError, Response, SessionMemory, Turn, DEFAULT_THRESHOLD};
+pub use engine::{Engine, EngineError, Response, SessionMemory, Turn, DEFAULT_THRESHOLD, is_lily_bytes};
 
 /// Minimum priority of the hard-override safety band (PyBot's `SAFETY = 9000`).
 pub const SAFETY_PRIORITY_MIN: i32 = 9000;

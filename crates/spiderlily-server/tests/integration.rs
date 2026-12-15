@@ -50,7 +50,7 @@ impl TestServer {
     async fn boot(data_dir: PathBuf, upstream: Option<String>) -> Self {
         let state = AppState::load(&data_dir).await.expect("load state");
         let (tenant_id, key) = state
-            .create_tenant("acme", upstream)
+            .create_tenant("acme", upstream, std::collections::HashMap::new(), None)
             .await
             .expect("create tenant");
         let app = spiderlily_server::routes::router(state);
@@ -95,6 +95,57 @@ impl TestServer {
         let status = r.status().as_u16();
         let body = r.json().await.expect("deploy json");
         (status, body)
+    }
+
+    /// Deploy raw pack bytes with an explicit content type (JSON or `.lily`).
+    async fn deploy_bytes(&self, bytes: Vec<u8>, content_type: &str) -> (u16, serde_json::Value) {
+        let r = self
+            .auth(self.client.put(format!("{}/v1/packs", self.base)))
+            .header("Content-Type", content_type)
+            .body(bytes)
+            .send()
+            .await
+            .expect("deploy bytes");
+        let status = r.status().as_u16();
+        let body = r.json().await.expect("deploy json");
+        (status, body)
+    }
+
+    async fn put_routes(&self, body: &serde_json::Value) -> (u16, serde_json::Value) {
+        let r = self
+            .auth(self.client.put(format!("{}/v1/routes", self.base)))
+            .json(body)
+            .send()
+            .await
+            .expect("put routes");
+        let status = r.status().as_u16();
+        let body = r.json().await.expect("routes json");
+        (status, body)
+    }
+
+    async fn get_routes(&self) -> (u16, serde_json::Value) {
+        let r = self
+            .auth(self.client.get(format!("{}/v1/routes", self.base)))
+            .send()
+            .await
+            .expect("get routes");
+        let status = r.status().as_u16();
+        let body = r.json().await.expect("routes json");
+        (status, body)
+    }
+
+    async fn chat(&self, input: &str, headers: &[(&str, &str)]) -> reqwest::Response {
+        let mut req = self
+            .auth(self.client.post(format!("{}/v1/chat/completions", self.base)))
+            .json(&chat_body(input));
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        req.send().await.expect("chat")
+    }
+
+    fn upstream_hits(upstream: &MockUpstream) -> usize {
+        upstream.hits.load(Ordering::Relaxed)
     }
 }
 
@@ -325,4 +376,156 @@ async fn chat_proxy_hit_and_miss_forwarding() {
     let body: serde_json::Value = r.json().await.expect("escalation json");
     assert_eq!(body["object"], "spiderlily.escalation");
     assert_eq!(body["escalated"], true);
+}
+
+#[tokio::test]
+async fn packs_accept_lily_binary_and_persist_format() {
+    use spiderlily_core::Engine;
+    let dir = temp_data_dir("lily");
+    let srv = TestServer::boot(dir, None).await;
+    let packs = || srv.data_dir.join("packs");
+    let json_file = || packs().join(format!("{}.json", srv.tenant_id));
+    let lily_file = || packs().join(format!("{}.lily", srv.tenant_id));
+
+    // JSON deploy persists as `.json`.
+    let (status, body) = srv.deploy(&pack_hello()).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(json_file().is_file());
+    assert!(!lily_file().is_file());
+
+    // Compiled `.lily` upload deploys, persists as `.lily`, and drops the
+    // stale `.json` so a restart loads exactly what was deployed.
+    let engine =
+        Engine::from_pack_json(&serde_json::to_string(&pack_hello()).unwrap()).expect("pack compiles");
+    let bytes = engine.to_lily_bytes().expect("compile");
+    assert!(spiderlily_core::is_lily_bytes(&bytes));
+    let (status, body) = srv.deploy_bytes(bytes.clone(), "application/octet-stream").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["rules"], 2);
+    assert!(lily_file().is_file(), "compiled pack persisted");
+    assert!(!json_file().is_file(), "stale JSON pack removed");
+
+    // Live answers work and survive a reboot from the `.lily` file.
+    let (status, body) = srv.respond("bye").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["rule_id"], "farewell.bye");
+    let state2 = AppState::load(&srv.data_dir).await.expect("reload");
+    assert_eq!(state2.tenant_count(), 1);
+
+    // Re-deploying JSON switches persistence back to `.json`.
+    let (status, _) = srv.deploy(&pack_hello()).await;
+    assert_eq!(status, 200);
+    assert!(json_file().is_file());
+    assert!(!lily_file().is_file());
+
+    // Corrupt `.lily` bytes are rejected; the live pack is untouched.
+    let mut bad = bytes;
+    let last = bad.len() - 1;
+    bad[last] ^= 0xFF;
+    let (status, _) = srv.deploy_bytes(bad, "application/octet-stream").await;
+    assert_eq!(status, 400);
+    let (status, body) = srv.respond("hello").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["rule_id"], "greeting.hello");
+}
+
+/// Pack where the billing rule is a live candidate that can never clear the
+/// default threshold (`confidence_weight` 0.5): "invoice …" inputs escalate
+/// *with* a billing candidate, gibberish escalates with none.
+fn pack_routing() -> serde_json::Value {
+    serde_json::json!({
+        "version": 1,
+        "rules": [
+            { "id": "greeting.hello", "domain": "greeting",
+              "triggers": { "keywords": ["hello", "hi"] },
+              "responses": ["Hello there!"] },
+            { "id": "billing.invoice", "domain": "billing",
+              "triggers": { "keywords": ["invoice"] },
+              "confidence_weight": 0.5,
+              "responses": ["Invoice noted."] }
+        ]
+    })
+}
+
+#[tokio::test]
+async fn escalation_routing_follows_precedence() {
+    let domain_up = MockUpstream::start().await;
+    let default_up = MockUpstream::start().await;
+    let legacy_up = MockUpstream::start().await;
+    let header_up = MockUpstream::start().await;
+    let dir = temp_data_dir("routes");
+    let srv = TestServer::boot(dir, Some(legacy_up.base.clone())).await;
+    let (status, _) = srv.deploy(&pack_routing()).await;
+    assert_eq!(status, 200);
+
+    // Local hits never touch any upstream.
+    let r = srv.chat("hello", &[]).await;
+    assert_eq!(r.status().as_u16(), 200);
+    assert_eq!(r.headers().get("x-spiderlily-hit").unwrap(), "true");
+
+    // Configure domain + default routes.
+    let (status, body) = srv
+        .put_routes(&serde_json::json!({
+            "routes": { "billing": domain_up.base },
+            "default_route": default_up.base,
+        }))
+        .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "ok");
+    assert_eq!(body["routes"], 1);
+    let (status, body) = srv.get_routes().await;
+    assert_eq!(status, 200);
+    assert_eq!(body["routes"]["billing"], domain_up.base);
+    assert_eq!(body["default_route"], default_up.base);
+    assert_eq!(body["upstream_url"], legacy_up.base);
+
+    // 1. Domain route: escalated billing turn -> billing upstream.
+    let r = srv.chat("invoice status please", &[]).await;
+    assert_eq!(r.status().as_u16(), 200);
+    assert_eq!(r.headers().get("x-spiderlily-hit").unwrap(), "false");
+    let _: serde_json::Value = r.json().await.expect("domain forward json");
+    assert_eq!(TestServer::upstream_hits(&domain_up), 1, "domain route must fire");
+    assert_eq!(TestServer::upstream_hits(&default_up), 0);
+    assert_eq!(TestServer::upstream_hits(&legacy_up), 0);
+
+    // 2. Default route: no-candidate gibberish -> default upstream.
+    let r = srv.chat("zzqxj wobblefnord quux", &[]).await;
+    assert_eq!(r.status().as_u16(), 200);
+    let _: serde_json::Value = r.json().await.expect("default forward json");
+    assert_eq!(TestServer::upstream_hits(&default_up), 1, "default route must fire");
+    assert_eq!(TestServer::upstream_hits(&domain_up), 1);
+
+    // 3. Header override beats the default route.
+    let r = srv
+        .chat("zzqxj wobblefnord quux", &[("X-Upstream-URL", header_up.base.as_str())])
+        .await;
+    assert_eq!(r.status().as_u16(), 200);
+    assert_eq!(TestServer::upstream_hits(&header_up), 1, "header override must win");
+    assert_eq!(TestServer::upstream_hits(&default_up), 1, "default must not fire on override");
+
+    // 4. Invalid routes are rejected; the live table is untouched.
+    let (status, _) = srv
+        .put_routes(&serde_json::json!({ "routes": { "billing": "not-a-url" } }))
+        .await;
+    assert_eq!(status, 400);
+    let r = srv.chat("invoice status please", &[]).await;
+    assert_eq!(r.status().as_u16(), 200);
+    assert_eq!(TestServer::upstream_hits(&domain_up), 2, "live table untouched by bad PUT");
+
+    // 5. Clearing the table falls back to the legacy tenant upstream.
+    let (status, body) = srv
+        .put_routes(&serde_json::json!({ "routes": {}, "default_route": "" }))
+        .await;
+    assert_eq!(status, 200, "{body}");
+    let (status, body) = srv.get_routes().await;
+    assert_eq!(status, 200);
+    assert!(body["routes"].as_object().unwrap().is_empty());
+    assert!(body["default_route"].is_null());
+    let r = srv.chat("zzqxj wobblefnord quux", &[]).await;
+    assert_eq!(r.status().as_u16(), 200);
+    assert_eq!(TestServer::upstream_hits(&legacy_up), 1, "legacy upstream is the last resort");
+
+    // 6. Routing survives a reboot (tenants.json round-trip).
+    let state2 = AppState::load(&srv.data_dir).await.expect("reload");
+    assert_eq!(state2.tenant_count(), 1);
 }

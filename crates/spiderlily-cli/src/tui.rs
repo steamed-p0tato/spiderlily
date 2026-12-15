@@ -20,7 +20,7 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Padding, Paragraph},
 };
-use spiderlily_core::{Engine, Response, RulePack, SAFETY_PRIORITY_MIN, SessionMemory};
+use spiderlily_core::{Engine, Response, SAFETY_PRIORITY_MIN, SessionMemory};
 
 /// Crimson spider-lily accent (`#E63946`).
 pub const CRIMSON: Color = Color::Rgb(230, 57, 70);
@@ -35,7 +35,10 @@ fn dim() -> Style {
 #[derive(Debug, Clone)]
 pub struct PackMeta {
     pub label: String,
-    pub json: String,
+    /// Filesystem path the pack was loaded from, if any (`None` = built-in
+    /// default pack). The live engine is the source of truth; JSON text is
+    /// not retained so compiled `.lily` packs work the same as JSON.
+    pub source: Option<String>,
 }
 
 /// Slash command parsed from a `/…` input line.
@@ -371,7 +374,9 @@ pub struct App {
     engine: Engine,
     seed: Option<u64>,
     pack_label: String,
-    pack_json: String,
+    pack_source: Option<String>,
+    upstream_url: Option<String>,
+    upstream_key: Option<String>,
     rule_index: Vec<(String, String)>,
     session: SessionMemory,
     history: Vec<Line<'static>>,
@@ -396,18 +401,18 @@ impl App {
         engine: Engine,
         seed: Option<u64>,
         pack_label: String,
-        pack_json: String,
+        pack_source: Option<String>,
         version: &'static str,
         load_ms: f64,
     ) -> Self {
-        let rule_index = serde_json::from_str::<RulePack>(&pack_json)
-            .map(|p| p.rules.into_iter().map(|r| (r.id, r.domain)).collect())
-            .unwrap_or_default();
+        let rule_index = engine.rules_summary();
         Self {
             engine,
             seed,
             pack_label,
-            pack_json,
+            pack_source,
+            upstream_url: None,
+            upstream_key: None,
             rule_index,
             session: SessionMemory::new(),
             history: Vec::new(),
@@ -426,6 +431,12 @@ impl App {
             last_wrapped_len: 0,
             last_view_h: 0,
         }
+    }
+
+    /// Upstream server for escalated turns (`--upstream-url` / env).
+    pub fn set_upstream(&mut self, url: Option<String>, key: Option<String>) {
+        self.upstream_url = url.map(|u| u.trim().to_string()).filter(|u| !u.is_empty());
+        self.upstream_key = key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
     }
 
     fn push(&mut self, line: Line<'static>) {
@@ -555,33 +566,74 @@ impl App {
         }
         let priority = resp.rule_id.as_deref().and_then(|id| self.engine.rule_priority(id));
         match &resp.reply {
-            Some(reply) => self.push(Line::from(vec![Span::styled(
-                format!("  {reply}"),
-                Style::default().fg(Color::Reset),
-            )])),
-            None => self.push(Line::from(vec![Span::styled(
-                "  (escalated: no confident rule matched)".to_string(),
-                Style::default().fg(Color::Yellow),
-            )])),
+            Some(reply) => {
+                self.push(Line::from(vec![Span::styled(
+                    format!("  {reply}"),
+                    Style::default().fg(Color::Reset),
+                )]));
+                self.push(pill_line(&resp, priority));
+            }
+            None => match self.forward_turn(&text) {
+                Some(Ok((reply, fwd_us))) => {
+                    self.push(Line::from(vec![Span::styled(
+                        format!("  {reply}"),
+                        Style::default().fg(Color::Reset),
+                    )]));
+                    self.push(Line::from(vec![
+                        Span::styled("  ↗ ".to_string(), Style::default().fg(Color::Cyan)),
+                        Span::styled(
+                            format!("forwarded via upstream · {}", fmt_latency(fwd_us)),
+                            dim(),
+                        ),
+                    ]));
+                }
+                Some(Err(err)) => {
+                    self.push(Line::from(vec![Span::styled(
+                        "  (escalated: no confident rule matched)".to_string(),
+                        Style::default().fg(Color::Yellow),
+                    )]));
+                    self.push(pill_line(&resp, priority));
+                    self.push(Line::from(vec![Span::styled(
+                        format!("  upstream forward failed: {err}"),
+                        Style::default().fg(Color::Red),
+                    )]));
+                }
+                None => {
+                    self.push(Line::from(vec![Span::styled(
+                        "  (escalated: no confident rule matched)".to_string(),
+                        Style::default().fg(Color::Yellow),
+                    )]));
+                    self.push(pill_line(&resp, priority));
+                }
+            },
         }
-        self.push(pill_line(&resp, priority));
         self.push(Line::from(""));
     }
 
-    fn rebuild_engine(&mut self, json: &str, label: String) -> Result<usize, String> {
+    /// Forward one escalated turn to the configured upstream, if any.
+    /// Returns `None` when no upstream URL is set. Latency covers the HTTP
+    /// round-trip only (local scoring latency is in the pill already).
+    fn forward_turn(&self, text: &str) -> Option<Result<(String, u128), String>> {
+        let url = self.upstream_url.as_deref().filter(|u| !u.trim().is_empty())?;
         let started = Instant::now();
-        let engine = Engine::from_pack_json(json)
+        let reply = crate::cloud::forward_chat_blocking(url, self.upstream_key.as_deref(), text);
+        let us = started.elapsed().as_micros();
+        Some(reply.map(|r| (r, us)))
+    }
+
+    /// Hot-load a pack from `path` (JSON or compiled `.lily`, sniffed via
+    /// [`Engine::from_file`]), keeping the current threshold/seed.
+    fn load_from_file(&mut self, path: &str) -> Result<usize, String> {
+        let started = Instant::now();
+        let engine = Engine::from_file(std::path::Path::new(path))
             .map_err(|e| format!("cannot load pack: {e}"))?
             .with_threshold(self.engine.threshold())
             .with_seed(self.seed);
         let ms = (started.elapsed().as_secs_f64() * 1000.0).round() as usize;
+        self.rule_index = engine.rules_summary();
         let count = engine.rule_count();
         self.engine = engine;
-        self.pack_json = json.to_string();
-        self.pack_label = label;
-        self.rule_index = serde_json::from_str::<RulePack>(&self.pack_json)
-            .map(|p| p.rules.into_iter().map(|r| (r.id, r.domain)).collect())
-            .unwrap_or_default();
+        self.pack_source = Some(path.to_string());
         self.session = SessionMemory::new();
         let _ = count;
         Ok(ms)
@@ -597,7 +649,7 @@ impl App {
                     ("/slots", "show session slots & active topic"),
                     ("/rules [filter]", "list rule ids & domains"),
                     ("/threshold <0.0-1.0>", "adjust escalation threshold live"),
-                    ("/load <path.json>", "hot-load a different rule pack"),
+                    ("/load <path.json|.lily>", "hot-load a different rule pack"),
                     ("/exit", "quit (Ctrl+C / Ctrl+D work too)"),
                 ] {
                     self.push(Line::from(vec![
@@ -670,22 +722,11 @@ impl App {
             }
             Slash::Threshold(arg) => match arg.parse::<f32>() {
                 Ok(t) if t.is_finite() && (0.0..=1.0).contains(&t) => {
-                    let json = self.pack_json.clone();
-                    let label = self.pack_label.clone();
-                    // Rebuild applies the stored (old) threshold, so set the
-                    // new one on the fresh engine directly.
-                    match Engine::from_pack_json(&json) {
-                        Ok(e) => {
-                            self.engine = e.with_threshold(t).with_seed(self.seed);
-                            self.pack_json = json;
-                            self.pack_label = label;
-                            self.push_dim(&format!("  threshold → {t:.2}"));
-                        }
-                        Err(e) => self.push(Line::from(vec![Span::styled(
-                            format!("  reload failed: {e}"),
-                            Style::default().fg(Color::Red),
-                        )])),
-                    }
+                    // Threshold is engine state, not pack data: apply it to a
+                    // clone directly (no reload, works for `.lily` packs too).
+                    self.engine = self.engine.clone().with_threshold(t).with_seed(self.seed);
+                    self.rule_index = self.engine.rules_summary();
+                    self.push_dim(&format!("  threshold → {t:.2}"));
                 }
                 _ => self.push(Line::from(vec![Span::styled(
                     "  usage: /threshold <0.0-1.0>".to_string(),
@@ -695,30 +736,25 @@ impl App {
             Slash::Load(path) => {
                 if path.is_empty() {
                     self.push(Line::from(vec![Span::styled(
-                        "  usage: /load <path.json>".to_string(),
+                        "  usage: /load <path.json|.lily>".to_string(),
                         Style::default().fg(Color::Red),
                     )]));
                     return;
                 }
-                match std::fs::read_to_string(&path) {
-                    Ok(json) => {
-                        let label = std::path::Path::new(&path)
-                            .file_name()
-                            .map(|s| s.to_string_lossy().into_owned())
-                            .unwrap_or(path.clone());
-                        match self.rebuild_engine(&json, label.clone()) {
-                            Ok(ms) => self.push(Line::from(vec![Span::styled(
-                                format!("  loaded {label} ({} rules) in {ms} ms — session reset", self.engine.rule_count()),
-                                Style::default().fg(Color::Green),
-                            )])),
-                            Err(msg) => self.push(Line::from(vec![Span::styled(
-                                format!("  {msg}"),
-                                Style::default().fg(Color::Red),
-                            )])),
-                        }
+                let label = std::path::Path::new(&path)
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or(path.clone());
+                match self.load_from_file(&path) {
+                    Ok(ms) => {
+                        self.pack_label = label.clone();
+                        self.push(Line::from(vec![Span::styled(
+                            format!("  loaded {label} ({} rules) in {ms} ms — session reset", self.engine.rule_count()),
+                            Style::default().fg(Color::Green),
+                        )]))
                     }
-                    Err(e) => self.push(Line::from(vec![Span::styled(
-                        format!("  cannot read {path}: {e}"),
+                    Err(msg) => self.push(Line::from(vec![Span::styled(
+                        format!("  {msg}"),
                         Style::default().fg(Color::Red),
                     )])),
                 }
@@ -909,7 +945,14 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
 }
 
 /// Launch the interactive TUI. Returns the process exit code.
-pub fn run(engine: Engine, seed: Option<u64>, meta: PackMeta, load_ms: f64) -> i32 {
+pub fn run(
+    engine: Engine,
+    seed: Option<u64>,
+    meta: PackMeta,
+    load_ms: f64,
+    upstream_url: Option<String>,
+    upstream_key: Option<String>,
+) -> i32 {
     let prev_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let _ = restore_terminal();
@@ -936,7 +979,8 @@ pub fn run(engine: Engine, seed: Option<u64>, meta: PackMeta, load_ms: f64) -> i
     };
 
     let version = env!("CARGO_PKG_VERSION");
-    let mut app = App::new(engine, seed, meta.label, meta.json, version, load_ms);
+    let mut app = App::new(engine, seed, meta.label, meta.source, version, load_ms);
+    app.set_upstream(upstream_url, upstream_key);
     app.push_welcome();
 
     loop {
@@ -983,7 +1027,7 @@ mod tests {
 
     fn test_app() -> App {
         let engine = test_engine();
-        App::new(engine, None, "test-pack".to_string(), "{}".to_string(), "0.1.0", 2.0)
+        App::new(engine, None, "test-pack".to_string(), None, "0.1.0", 2.0)
     }
 
     #[test]
@@ -1215,6 +1259,56 @@ mod tests {
         let before = app.engine.threshold();
         app.handle_slash(Slash::Threshold("not-a-number".into()));
         assert_eq!(app.engine.threshold(), before, "invalid threshold rejected");
+    }
+
+    #[test]
+    fn threshold_applies_without_pack_source() {
+        // No pack JSON is retained for `.lily` packs: threshold changes must
+        // work on the live engine alone.
+        let mut app = test_app();
+        assert!(app.pack_source.is_none());
+        app.handle_slash(Slash::Threshold("0.7".into()));
+        assert!((app.engine.threshold() - 0.7).abs() < 1e-6, "threshold applied");
+        assert!(!app.rule_index.is_empty(), "rule index rebuilt");
+        let shown: String = app.history.iter().flat_map(|l| l.spans.iter().map(|s| s.content.as_ref().to_string())).collect::<Vec<_>>().join("\n");
+        assert!(shown.contains("threshold → 0.70"), "{shown}");
+    }
+
+    #[test]
+    fn load_accepts_lily_and_json_packs() {
+        let dir = std::env::temp_dir().join(format!("spiderlily-tui-load-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        // test_app's engine (2 rules) compiled to `.lily`.
+        let lily_path = dir.join("two.lily");
+        let bytes = test_engine().to_lily_bytes().expect("compile .lily");
+        assert!(spiderlily_core::is_lily_bytes(&bytes));
+        std::fs::write(&lily_path, &bytes).expect("write .lily");
+        let json_path = dir.join("one.json");
+        std::fs::write(&json_path, r#"{"rules":[{"id":"solo.rule","domain":"solo","responses":["yo"]}]}"#)
+            .expect("write json");
+
+        let mut app = test_app();
+        app.handle_slash(Slash::Load(lily_path.to_str().unwrap().to_string()));
+        assert_eq!(app.engine.rule_count(), 2, "compiled pack hot-loads");
+        assert_eq!(app.pack_label, "two.lily");
+        assert_eq!(app.pack_source.as_deref(), lily_path.to_str());
+        assert_eq!(app.rule_index.len(), 2, "index comes from the engine, not JSON");
+
+        app.handle_slash(Slash::Load(json_path.to_str().unwrap().to_string()));
+        assert_eq!(app.engine.rule_count(), 1, "JSON still hot-loads");
+        assert_eq!(app.pack_label, "one.json");
+
+        let count = app.engine.rule_count();
+        app.handle_slash(Slash::Load(dir.join("missing.lily").to_str().unwrap().to_string()));
+        assert_eq!(app.engine.rule_count(), count, "failed load keeps the live pack");
+        let shown: String = app.history.iter().flat_map(|l| l.spans.iter().map(|s| s.content.as_ref().to_string())).collect::<Vec<_>>().join("\n");
+        assert!(shown.contains("cannot load pack"), "{shown}");
+
+        app.handle_slash(Slash::Load(String::new()));
+        let shown: String = app.history.iter().flat_map(|l| l.spans.iter().map(|s| s.content.as_ref().to_string())).collect::<Vec<_>>().join("\n");
+        assert!(shown.contains("usage: /load <path.json|.lily>"), "{shown}");
+
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
