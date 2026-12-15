@@ -8,12 +8,13 @@ here — :class:`CascadeEngine`, :class:`LearningCascade`, and :class:`Client`
 
 from __future__ import annotations
 
-from ._spiderlily import Engine, Response, Session, compile, is_lily_bytes, load
+from ._spiderlily import SAFETY_PRIORITY_MIN, Engine, Response, Session, compile, is_lily_bytes, load
 from .cascade import CascadeEngine, LearningCascade, UpstreamError
 from .client import Client, ClientError
 
 __version__ = "0.1.1"
 __all__ = [
+    "SAFETY_PRIORITY_MIN",
     "Engine",
     "Session",
     "Response",

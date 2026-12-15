@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
-use spiderlily_core::{Engine as CoreEngine, SAFETY_PRIORITY_MIN, SessionMemory, is_lily_bytes as core_is_lily_bytes};
+use spiderlily_core::{is_lily_bytes as core_is_lily_bytes, Engine as CoreEngine, SessionMemory, SAFETY_PRIORITY_MIN};
 
 fn core_err(e: impl std::fmt::Display) -> PyErr {
     PyValueError::new_err(e.to_string())
@@ -225,6 +225,31 @@ impl Engine {
         self.inner.rule_count()
     }
 
+    /// Priority of a rule id (`Some(i32)` when the id resolves). Used to
+    /// detect SAFETY-band rules from Python.
+    fn rule_priority(&self, rule_id: &str) -> Option<i32> {
+        self.inner.rule_priority(rule_id)
+    }
+
+    /// Set the engine's abstention threshold in place.
+    fn set_threshold(&mut self, value: f32) -> PyResult<()> {
+        if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+            return Err(PyValueError::new_err(format!(
+                "threshold must be within 0.0..=1.0, got {value}"
+            )));
+        }
+        // Core only exposes a clone-based `with_threshold`; swap the inner engine.
+        self.inner = self.inner.clone().with_threshold(value);
+        Ok(())
+    }
+
+    /// The engine's current abstention threshold.
+    #[getter]
+    fn threshold(&self) -> f32 {
+        self.inner.threshold()
+    }
+
+
     /// `[{"id": ..., "domain": ...}, ...]` in pack order.
     fn rules_summary(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let rows: Vec<(String, String)> = self.inner.rules_summary();
@@ -264,6 +289,8 @@ fn is_lily_bytes(data: Vec<u8>) -> bool {
     core_is_lily_bytes(&data)
 }
 
+// SAFETY-band priority floor is re-exported to Python from `spiderlily_core`.
+
 /// Native module: `spiderlily._spiderlily`.
 #[pymodule]
 fn _spiderlily(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -273,5 +300,6 @@ fn _spiderlily(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(load, m)?)?;
     m.add_function(wrap_pyfunction!(compile, m)?)?;
     m.add_function(wrap_pyfunction!(is_lily_bytes, m)?)?;
+    m.add("SAFETY_PRIORITY_MIN", SAFETY_PRIORITY_MIN)?;
     Ok(())
 }
