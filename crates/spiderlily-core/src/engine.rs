@@ -235,8 +235,13 @@ const LILY_MAGIC: &[u8; 4] = b"LILY";
 
 /// True when `bytes` look like a `.lily` pack (magic-byte sniffing).
 /// Used by loaders to pick the binary path without trusting file extensions.
+///
+/// Requires at least the full 14-byte header (magic + version + payload
+/// length + FNV-1a checksum): a JSON pack that merely *starts* with the
+/// `LILY` characters is still JSON, and 13 bytes can never be a complete
+/// envelope.
 pub fn is_lily_bytes(bytes: &[u8]) -> bool {
-    bytes.len() >= LILY_MAGIC.len() && &bytes[..LILY_MAGIC.len()] == LILY_MAGIC
+    bytes.len() >= 4 + 2 + 4 + 4 && &bytes[..LILY_MAGIC.len()] == LILY_MAGIC
 }
 /// Current `.lily` container format version.
 const LILY_FORMAT_VERSION: u16 = 1;
@@ -1798,6 +1803,21 @@ mod tests {
         assert!(matches!(Engine::from_lily_bytes(b"LIL"), Err(EngineError::Decode(_))));
         assert!(matches!(Engine::from_lily_bytes(b"LILY"), Err(EngineError::Decode(_))));
         assert!(matches!(Engine::from_lily_bytes(&[0u8; 13]), Err(EngineError::Decode(_))));
+    }
+
+    #[test]
+    fn lily_prefix_does_not_misfire_on_json_or_short_bytes() {
+        // JSON packs must start with `{`/`[` (serde_json enforces this), so
+        // no *valid* pack can begin with `LILY`. What the sniff still has to
+        // do: route short `LILY…` fragments to the binary decoder, which
+        // rejects them with a clear "too short" error rather than a
+        // misleading parse error.
+        assert!(!super::is_lily_bytes(b"LILY{\"rules\""));
+        assert!(!super::is_lily_bytes(b"LILY{\"rules\""));
+        assert!(matches!(
+            Engine::from_lily_bytes(b"LILY{\"rules\""),
+            Err(EngineError::Decode(_))
+        ));
     }
 
     #[test]

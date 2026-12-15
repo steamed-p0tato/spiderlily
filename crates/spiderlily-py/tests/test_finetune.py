@@ -160,3 +160,40 @@ def test_gate_decision_strict_regression():
     both = finetune.gate_decision(base, {"accuracy": 0.95, "fpr": 0.11})
     assert both is not None and both.startswith("fpr")
     assert finetune.gate_decision(None, {"accuracy": 0.0, "fpr": 1.0}) is None
+
+
+def test_out_dir_created_when_missing(tmp_path):
+    """--out in a not-yet-existing directory must be created, not crash."""
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            content = json.dumps({"action": "update_rule", "target_rule_id": "greeting.hello",
+                                  "patch": {"keywords": ["wassup"]}, "reason": "x"})
+            payload = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        esc = tmp_path / "e.jsonl"
+        esc.write_text(json.dumps({"query": "wassup", "confidence": 0.1, "escalated": True}))
+        out = tmp_path / "deep" / "nested" / "pack_opt.json"
+        code = finetune.main(["--pack", str(PACK_JSON), "--escalations", str(esc),
+                              "--out", str(out), "--llm-url", base])
+        assert code == 0
+        assert out.exists(), "--out parent directories must be created"
+        improved = json.loads(out.read_text())
+        hello = next(r for r in improved["rules"] if r["id"] == "greeting.hello")
+        assert "wassup" in hello["triggers"]["keywords"]
+    finally:
+        server.shutdown()
+        server.server_close()

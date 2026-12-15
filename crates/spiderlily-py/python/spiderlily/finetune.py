@@ -519,29 +519,33 @@ def main(argv: list[str] | None = None) -> int:
         query = cluster["query"]
         try:
             outcome = process_cluster(args, pack, cluster, baseline, eval_cases, api_key)
-            total_prompt_tokens += outcome["prompt_tokens"]
-            total_completion_tokens += outcome["completion_tokens"]
-            action = outcome["action"]
-            if action == "skip":
-                skipped += 1
-            elif outcome.get("committed"):
-                if action == "add_rule":
-                    added += 1
-                else:
-                    updated += 1
-            if outcome.get("committed"):
-                committed_summaries.append(f"  {outcome['committed']}")
-            print(f"{query[:28]:<28} {cluster['count']:>4} {action:<11} "
-                  f"{outcome['acc']:>7} {outcome['fpr']:>7}  {outcome['status']}")
         except LlmError as e:
             print(f"{query[:28]:<28} {cluster['count']:>4} {'?':<11} "
                   f"{'-':>7} {'-':>7}  llm-error: {e}")
+            continue
+        total_prompt_tokens += outcome["prompt_tokens"]
+        total_completion_tokens += outcome["completion_tokens"]
+        action = outcome["action"]
+        if action == "skip":
+            skipped += 1
+        elif outcome.get("committed"):
+            if action == "add_rule":
+                added += 1
+            else:
+                updated += 1
+        if outcome.get("committed"):
+            committed_summaries.append(f"  {outcome['committed']}")
+        print(f"{query[:28]:<28} {cluster['count']:>4} {action:<11} "
+              f"{outcome['acc']:>7} {outcome['fpr']:>7}  {outcome['status']}")
 
     if args.dry_run:
         print("dry-run: pack unchanged")
         return 0
-    Path(args.out).write_text(json.dumps(pack, indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {args.out} ({len(pack['rules'])} rules)")
+    out_path = Path(args.out)
+    if out_path.parent != Path("."):
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(pack, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote {out_path} ({len(pack['rules'])} rules)")
     if args.compile:
         spiderlily.compile(args.out, args.compile)
         print(f"compiled {args.compile}")
