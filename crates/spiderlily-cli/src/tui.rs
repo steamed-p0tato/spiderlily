@@ -377,6 +377,7 @@ pub fn footer_line(
 const KNOWN_COMMANDS: &[&str] = &["help", "reset", "slots", "rules", "threshold", "load", "exit"];
 
 /// Slash-command completions for the hint line.
+#[allow(dead_code)]
 pub fn slash_hints(input: &str) -> Vec<&'static str> {
     let prefix = input.strip_prefix('/').unwrap_or(input);
     KNOWN_COMMANDS.iter().filter(|c| c.starts_with(prefix)).copied().collect()
@@ -883,57 +884,52 @@ fn on_key(app: &mut App, code: KeyCode, mods: KeyModifiers) -> Action {
 
 fn draw(frame: &mut ratatui::Frame, app: &mut App) {
     let area = frame.area();
-    // Header(3) | body | input(3) | hints(1) | footer(1).
+    // Header(1) | chat | input box(1) | footer(1).
     let chunks = Layout::vertical([
-        Constraint::Length(3),
-        Constraint::Fill(1),
-        Constraint::Length(3),
+        Constraint::Length(1),
+        Constraint::Min(4),
         Constraint::Length(1),
         Constraint::Length(1),
     ])
     .split(area);
 
-    // --- Header bar: wordmark + spinner when the upstream is busy. ---
-    let header = Block::default().border_style(accent(CRIMSON)).border_type(BorderType::Rounded);
-    let header_inner = header.inner(chunks[0]);
-    frame.render_widget(header, chunks[0]);
-    let ver = app.version.to_string();
+    // --- Header: a single clean line. Crimson wordmark + version + tagline;
+    //     amber spinner when an upstream forward is in flight. ---
+    let ver = format!("v{}", app.version);
     let spin = if app.upstream_busy {
-        let frames = ["⠋", "⠙", "⠸", "⠸", "⠴", "⠴", "⠦", "⠧", "⠇", "⠏"];
+        let frames = ["⠋", "⠙", "⠸", "⠴", "⠦", "⠧", "⠇", "⠏"];
         let idx = (app.spinner_frame % frames.len() as u8) as usize;
         app.spinner_frame += 1;
-        Some(frames[idx])
+        Some(frames[idx].to_string())
     } else {
         None
     };
-    let ver = format!("v{ver}");
-    let header_line = match spin {
-        Some(s) => {
-            let s = s.to_string();
+    let header = match spin {
+        Some(sp) => {
+            let sp = sp;
             Line::from(vec![
-                Span::styled(" SPIDERLILY ", accent(CRIMSON)),
-                Span::styled(&ver, dim()),
+                Span::styled("❀ SPIDERLILY", accent(CRIMSON)),
+                Span::styled(format!(" {ver}"), dim()),
                 Span::raw("   "),
-                Span::styled(s, accent(AMBER)),
-                Span::styled(" forwarding to upstream…", accent(AMBER)),
+                Span::styled(sp, accent(AMBER)),
+                Span::styled(" forwarding…", accent(AMBER)),
             ])
         }
         None => Line::from(vec![
-            Span::styled(" SPIDERLILY ", accent(CRIMSON)),
-            Span::styled(&ver, dim()),
+            Span::styled("❀ SPIDERLILY", accent(CRIMSON)),
+            Span::styled(format!(" {ver}"), dim()),
             Span::raw("  ·  "),
             Span::styled("deterministic rule engine", muted(CHROME)),
         ]),
     };
-    frame.render_widget(Paragraph::new(header_line).style(Style::default()), header_inner);
+    frame.render_widget(
+        Paragraph::new(header).block(Block::default().padding(Padding::new(0, 2, 0, 0))),
+        chunks[0],
+    );
 
-    // --- Body: left info panel + chat viewport. ---
-    let body = Layout::horizontal([Constraint::Length(26), Constraint::Min(0)]).split(chunks[1]);
-    draw_side_panel(frame, app, body[0]);
-
-    // Chat viewport.
-    let view_h = body[1].height as usize;
-    let view_w = body[1].width as usize;
+    // --- Chat viewport (full width, 2-col side margins). ---
+    let view_w = chunks[1].width as usize;
+    let view_h = chunks[1].height as usize;
     let wrapped = app.wrapped_history(view_w.max(1));
     app.last_wrapped_len = wrapped.len();
     app.last_view_h = view_h;
@@ -944,19 +940,15 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
     } else {
         Vec::new()
     };
-    let chat_block = Block::default()
-        .border_style(accent(VIOLET))
-        .border_type(BorderType::Rounded)
-        .padding(Padding::horizontal(1));
-    frame.render_widget(Paragraph::new(visible).block(chat_block), body[1]);
+    let chat_block = Block::default().padding(Padding::new(0, 2, 0, 0));
+    frame.render_widget(Paragraph::new(visible).block(chat_block), chunks[1]);
 
-    // --- Input box. ---
+    // --- Input box: single-row rounded box, teal border, crimson prompt. ---
     let box_block = Block::default()
         .borders(Borders::ALL)
-        .padding(Padding::horizontal(1))
         .border_type(BorderType::Rounded)
         .border_style(accent(TEAL))
-        .title(Span::styled(" lily ", accent(TEAL)));
+        .padding(Padding::horizontal(1));
     let inner = box_block.inner(chunks[2]);
     frame.render_widget(box_block, chunks[2]);
     let prompt = "❯ ";
@@ -975,29 +967,17 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
     }
     let visible_input: String = chars[win_start..].iter().collect();
     let cursor_cells: usize = chars[win_start..app.cursor].iter().map(|c| unicode_width(*c)).sum();
-    let line = Line::from(vec![
+    let input_line = Line::from(vec![
         Span::styled(prompt.to_string(), accent(CRIMSON)),
         Span::styled(visible_input, Style::default().fg(WARM_WHITE)),
     ]);
-    frame.render_widget(Paragraph::new(line), inner);
-    frame.set_cursor_position((inner.x + (prompt_w + cursor_cells) as u16, inner.y));
-
-    // --- Slash hint line. ---
-    if app.input.starts_with('/') {
-        let hints = slash_hints(&app.input);
-        let text = if hints.is_empty() {
-            "  (no matching command)".to_string()
-        } else {
-            format!("  {}", hints.iter().map(|h| format!("/{h}")).collect::<Vec<_>>().join("   "))
-        };
-        frame.render_widget(Paragraph::new(Line::from(vec![Span::styled(text, dim())])), chunks[3]);
-    } else {
-        frame.render_widget(Paragraph::new(Line::from("")), chunks[3]);
-    }
+    frame.render_widget(
+        Paragraph::new(input_line).block(Block::default().padding(Padding::new(0, 1, 0, 0))),
+        inner,
+    );
+    frame.set_cursor_position((inner.x + (1 + prompt_w + cursor_cells) as u16, inner.y));
 
     // --- Footer status bar. ---
-    let status_block = Block::default().padding(Padding::horizontal(2));
-    let status_inner = status_block.inner(chunks[4]);
     let status = footer_line(
         &app.pack_label,
         app.engine.rule_count(),
@@ -1006,45 +986,12 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
         app.escalated,
         app.session.slots.len(),
         app.p50(),
-        status_inner.width as usize,
+        chunks[3].width as usize,
     );
-    frame.render_widget(Paragraph::new(status).block(status_block), chunks[4]);
-}
-
-/// Left info panel: pack, rule count, threshold, slots, upstream status, and a
-/// mini "live" indicator. Rendered into `area`.
-fn draw_side_panel(frame: &mut ratatui::Frame, app: &App, area: ratatui::layout::Rect) {
-    use ratatui::widgets::List;
-    let panel = Block::default()
-        .border_type(BorderType::Rounded)
-        .border_style(accent(VIOLET))
-        .title(Span::styled(" panel ", accent(VIOLET)));
-    let inner = panel.inner(area);
-    frame.render_widget(panel, area);
-
-    let label = |s: &str| Span::styled(format!("{s:>9} "), accent(VIOLET));
-    let value = |s: &str| Span::styled(s.to_string(), Style::default().fg(WARM_WHITE));
-    let up = app.upstream_url.as_deref().map(|u| u.trim()).filter(|u| !u.is_empty());
-    let up_str = up.map(|s| s.to_string()).unwrap_or_else(|| "—".to_string());
-    let items: Vec<Line<'static>> = vec![
-        Line::from(vec![label("pack"), value(&short_pack_label(&app.pack_label, 16))]),
-        Line::from(vec![label("rules"), value(&format!("{}", app.engine.rule_count()))]),
-        Line::from(vec![label("thr"), value(&format!("{:.2}", app.engine.threshold()))]),
-        Line::from(vec![label("slots"), value(&format!("{}", app.session.slots.len()))]),
-        Line::from(vec![label("upstream"), value(&up_str)]),
-        Line::from(vec![
-            label("status"),
-            Span::styled(
-                if app.upstream_busy {
-                    "forwarding…"
-                } else {
-                    "idle"
-                },
-                accent(if app.upstream_busy { AMBER } else { TEAL }),
-            ),
-        ]),
-    ];
-    frame.render_widget(List::new(items), inner);
+    frame.render_widget(
+        Paragraph::new(status).block(Block::default().padding(Padding::new(0, 2, 0, 0))),
+        chunks[3],
+    );
 }
 
 /// Launch the interactive TUI. Returns the process exit code.
