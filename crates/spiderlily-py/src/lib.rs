@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
-use spiderlily_core::{Engine as CoreEngine, SAFETY_PRIORITY_MIN, SessionMemory};
+use spiderlily_core::{Engine as CoreEngine, SAFETY_PRIORITY_MIN, SessionMemory, is_lily_bytes as core_is_lily_bytes};
 
 fn core_err(e: impl std::fmt::Display) -> PyErr {
     PyValueError::new_err(e.to_string())
@@ -258,6 +258,12 @@ fn compile(input: PathBuf, output: PathBuf) -> PyResult<()> {
     engine.save_lily(&output).map_err(core_err)
 }
 
+/// True when `data` start with the `.lily` magic header.
+#[pyfunction]
+fn is_lily_bytes(data: Vec<u8>) -> bool {
+    core_is_lily_bytes(&data)
+}
+
 /// Native module: `spiderlily._spiderlily`.
 #[pymodule]
 fn _spiderlily(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -266,5 +272,6 @@ fn _spiderlily(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Response>()?;
     m.add_function(wrap_pyfunction!(load, m)?)?;
     m.add_function(wrap_pyfunction!(compile, m)?)?;
+    m.add_function(wrap_pyfunction!(is_lily_bytes, m)?)?;
     Ok(())
 }
