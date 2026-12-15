@@ -10,3 +10,5 @@ __pycache__/
 .pytest_cache/
 crates/spiderlily-py/Cargo.lock
 crates/spiderlily-py/target/
+crates/spiderlily-py/python/spiderlily/_spiderlily.abi3.so
+crates/spiderlily-py/python/spiderlily/*.so
