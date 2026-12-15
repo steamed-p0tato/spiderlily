@@ -1,0 +1,14 @@
+[package]
+name = "spiderlily-py"
+version = "0.1.1"
+edition = "2021"
+license = "Apache-2.0"
+description = "SpiderLily Python SDK: in-process rule-engine inference (PyO3)"
+
+[lib]
+name = "_spiderlily"
+crate-type = ["cdylib"]
+
+[dependencies]
+spiderlily-core = { path = "../spiderlily-core" }
+pyo3 = { version = "0.26", features = ["extension-module", "abi3-py39"] }

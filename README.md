@@ -129,7 +129,6 @@ cargo run -p spiderlily-cli -- --rules examples/sample-pack.json --eval examples
 ```
 
 ### Hosted API (`spiderlily-server` + cloud commands)
-
 One binary serves many tenants, each with its own hot-swappable rule pack,
 plus an OpenAI-compatible endpoint with upstream escalation forwarding:
 
@@ -169,4 +168,27 @@ kept; `""` clears the default); domains are matched case-insensitively.
 ```sh
 cargo test --workspace     # 125 tests: core + CLI/TUI/cloud + server integration
 cargo clippy --workspace --all-targets
+```
+
+### Python SDK (`crates/spiderlily-py`)
+
+Native in-process inference via PyO3/maturin (`.lily` + `.json`), plus a
+stdlib-only hosted client. Deliberately excluded from the Cargo workspace so
+`cargo test/clippy --workspace` and the release cross-builds never need
+`libpython`:
+
+```sh
+cd crates/spiderlily-py
+maturin develop --release   # builds spiderlily._spiderlily into .venv
+pytest                      # 11 tests: parity, slots, safety, cascade, client
+python bench_qps.py         # ~10.9k QPS, p50 5µs on domain-support-50.lily
+```
+
+```python
+import spiderlily
+engine = spiderlily.load("domain-support-50.lily")
+session = spiderlily.Session()
+res = engine.respond("track my order ord-123456", session)  # GIL released
+cascade = spiderlily.CascadeEngine(engine, upstream_url="https://api.example.com")
+client = spiderlily.Client("https://api.example.com", api_key="sl_live_...")
 ```

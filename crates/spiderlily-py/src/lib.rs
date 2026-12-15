@@ -1,0 +1,270 @@
+//! Python extension module (`spiderlily._spiderlily`): thin PyO3 wrappers over
+//! `spiderlily-core`. No matching/scoring logic lives here — every turn
+//! delegates to [`spiderlily_core::Engine::respond`].
+//!
+//! `Engine.respond` releases the GIL during matching (`allow_threads`), so
+//! multi-threaded Python apps scale across cores. Per-call `threshold`
+//! overrides clone the engine first (exactly like the server's per-request
+//! override), leaving the stored engine untouched.
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+use pyo3::types::PyDict;
+use spiderlily_core::{Engine as CoreEngine, SAFETY_PRIORITY_MIN, SessionMemory};
+
+fn core_err(e: impl std::fmt::Display) -> PyErr {
+    PyValueError::new_err(e.to_string())
+}
+
+/// Per-session state: captured slots, carried topic, turn history.
+#[pyclass]
+pub struct Session {
+    inner: Mutex<SessionMemory>,
+}
+
+#[pymethods]
+impl Session {
+    #[new]
+    fn new() -> Self {
+        Self { inner: Mutex::new(SessionMemory::new()) }
+    }
+
+    /// Read-only snapshot of captured slots (`name -> value`).
+    #[getter]
+    fn slots<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let inner = self.inner.lock().map_err(|_| core_err("session lock poisoned"))?;
+        let dict = PyDict::new(py);
+        for (k, v) in &inner.slots {
+            dict.set_item(k, v)?;
+        }
+        Ok(dict)
+    }
+
+    /// Clear slots, topic, and history (same as constructing a new `Session`).
+    fn reset(&self) -> PyResult<()> {
+        let mut inner = self.inner.lock().map_err(|_| core_err("session lock poisoned"))?;
+        *inner = SessionMemory::new();
+        Ok(())
+    }
+
+    /// Number of recorded turns in this session.
+    fn __len__(&self) -> PyResult<usize> {
+        let inner = self.inner.lock().map_err(|_| core_err("session lock poisoned"))?;
+        Ok(inner.turns.len())
+    }
+
+    fn __repr__(&self) -> PyResult<String> {
+        let inner = self.inner.lock().map_err(|_| core_err("session lock poisoned"))?;
+        Ok(format!("Session(slots={}, turns={})", inner.slots.len(), inner.turns.len()))
+    }
+}
+
+/// The outcome of one turn (read-only snapshot; sessions mutate separately).
+#[pyclass]
+pub struct Response {
+    #[pyo3(get)]
+    reply: Option<String>,
+    #[pyo3(get)]
+    confidence: f32,
+    #[pyo3(get)]
+    rule_id: Option<String>,
+    #[pyo3(get)]
+    escalate: bool,
+    #[pyo3(get)]
+    latency_us: u128,
+    #[pyo3(get)]
+    domain: Option<String>,
+    #[pyo3(get)]
+    is_safety: bool,
+}
+
+#[pymethods]
+impl Response {
+    /// Plain-dict snapshot (JSON-serializable).
+    fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let dict = PyDict::new(py);
+        dict.set_item("reply", &self.reply)?;
+        dict.set_item("confidence", self.confidence)?;
+        dict.set_item("rule_id", &self.rule_id)?;
+        dict.set_item("escalate", self.escalate)?;
+        dict.set_item("latency_us", self.latency_us)?;
+        dict.set_item("domain", &self.domain)?;
+        dict.set_item("is_safety", self.is_safety)?;
+        Ok(dict)
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "Response(reply={:?}, confidence={:.3}, rule_id={:?}, escalate={}, latency_us={}, domain={:?}, is_safety={})",
+            self.reply, self.confidence, self.rule_id, self.escalate, self.latency_us, self.domain, self.is_safety
+        )
+    }
+}
+
+fn to_response(engine: &CoreEngine, resp: spiderlily_core::Response) -> Response {
+    let domain = resp
+        .rule_id
+        .as_deref()
+        .and_then(|id| engine.rule_domain(id))
+        .map(str::to_string);
+    let is_safety = resp
+        .rule_id
+        .as_deref()
+        .and_then(|id| engine.rule_priority(id))
+        .is_some_and(|p| p >= SAFETY_PRIORITY_MIN);
+    Response {
+        reply: resp.reply,
+        confidence: resp.confidence,
+        rule_id: resp.rule_id,
+        escalate: resp.escalate,
+        latency_us: resp.latency_us,
+        domain,
+        is_safety,
+    }
+}
+
+/// Compiled rule pack: deterministic, microsecond, in-process inference.
+#[pyclass]
+pub struct Engine {
+    inner: CoreEngine,
+}
+
+#[pymethods]
+impl Engine {
+    /// Load a pack from disk (`.lily` magic bytes select the binary decoder,
+    /// anything else parses as JSON).
+    #[staticmethod]
+    fn from_file(path: PathBuf) -> PyResult<Self> {
+        CoreEngine::from_file(&path).map(|inner| Self { inner }).map_err(core_err)
+    }
+
+    /// Compile a pack from a JSON string.
+    #[staticmethod]
+    fn from_json(json: &str) -> PyResult<Self> {
+        CoreEngine::from_pack_json(json).map(|inner| Self { inner }).map_err(core_err)
+    }
+
+    /// Decode a compiled `.lily` payload from bytes.
+    #[staticmethod]
+    fn from_lily_bytes(data: Vec<u8>) -> PyResult<Self> {
+        CoreEngine::from_lily_bytes(&data).map(|inner| Self { inner }).map_err(core_err)
+    }
+
+    /// Run one turn. Releases the GIL during matching. `threshold` (when
+    /// given) applies to this call only via an engine clone, exactly like
+    /// the server's per-request override.
+    #[pyo3(signature = (text, session=None, threshold=None))]
+    fn respond(
+        &self,
+        py: Python<'_>,
+        text: &str,
+        session: Option<Py<Session>>,
+        threshold: Option<f32>,
+    ) -> PyResult<Py<Response>> {
+        if let Some(t) = threshold {
+            if !t.is_finite() || !(0.0..=1.0).contains(&t) {
+                return Err(PyValueError::new_err(format!(
+                    "threshold must be within 0.0..=1.0, got {t}"
+                )));
+            }
+        }
+        // Materialize the effective engine first (cheap clone only when a
+        // per-call threshold override is requested).
+        let engine = match threshold {
+            Some(t) => self.inner.clone().with_threshold(t),
+            None => self.inner.clone(),
+        };
+        let resp = match session {
+            Some(sess) => {
+                // Swap the session out of the mutex so the GIL-released
+                // closure owns `&mut SessionMemory` outright (no guard
+                // crosses the thread boundary); restore it afterwards.
+                let mut scratch = {
+                    let bound = sess.bind(py);
+                    let session_ref = bound.borrow_mut();
+                    let mut guard = session_ref
+                        .inner
+                        .lock()
+                        .map_err(|_| core_err("session lock poisoned"))?;
+                    std::mem::take(&mut *guard)
+                };
+                let out = py.detach(|| engine.respond(&mut scratch, text));
+                {
+                    let bound = sess.bind(py);
+                    let session_ref = bound.borrow_mut();
+                    let mut guard = session_ref
+                        .inner
+                        .lock()
+                        .map_err(|_| core_err("session lock poisoned"))?;
+                    *guard = scratch;
+                }
+                out
+            }
+            None => py.detach(|| engine.respond(&mut SessionMemory::new(), text)),
+        };
+        Py::new(py, to_response(&engine, resp))
+    }
+
+    /// Write this engine to `path` in compiled `.lily` format.
+    fn save_lily(&self, path: PathBuf) -> PyResult<()> {
+        self.inner.save_lily(&path).map_err(core_err)
+    }
+
+    /// Compiled `.lily` payload as bytes (round-trips via `from_lily_bytes`).
+    fn to_lily_bytes(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let bytes = self.inner.to_lily_bytes().map_err(core_err)?;
+        Ok(bytes.into_pyobject(py)?.into_any().unbind())
+    }
+
+    /// Number of compiled rules.
+    #[getter]
+    fn rule_count(&self) -> usize {
+        self.inner.rule_count()
+    }
+
+    /// `[{"id": ..., "domain": ...}, ...]` in pack order.
+    fn rules_summary(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let rows: Vec<(String, String)> = self.inner.rules_summary();
+        let out: Vec<Bound<'_, PyDict>> = rows
+            .into_iter()
+            .map(|(id, domain)| {
+                let d = PyDict::new(py);
+                d.set_item("id", id)?;
+                d.set_item("domain", domain)?;
+                Ok(d)
+            })
+            .collect::<PyResult<_>>()?;
+        Ok(out.into_pyobject(py)?.into_any().unbind())
+    }
+
+    fn __repr__(&self) -> String {
+        format!("Engine(rules={})", self.inner.rule_count())
+    }
+}
+
+/// Load a pack from disk (alias for `Engine.from_file`).
+#[pyfunction]
+fn load(path: PathBuf) -> PyResult<Engine> {
+    Engine::from_file(path)
+}
+
+/// Compile a JSON pack file to a `.lily` file (`from_file` + `save_lily`).
+#[pyfunction]
+fn compile(input: PathBuf, output: PathBuf) -> PyResult<()> {
+    let engine = CoreEngine::from_file(&input).map_err(core_err)?;
+    engine.save_lily(&output).map_err(core_err)
+}
+
+/// Native module: `spiderlily._spiderlily`.
+#[pymodule]
+fn _spiderlily(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<Engine>()?;
+    m.add_class::<Session>()?;
+    m.add_class::<Response>()?;
+    m.add_function(wrap_pyfunction!(load, m)?)?;
+    m.add_function(wrap_pyfunction!(compile, m)?)?;
+    Ok(())
+}

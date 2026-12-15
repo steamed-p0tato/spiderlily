@@ -3,3 +3,10 @@
 /bench/pack-*.json
 /bench/evals-*.jsonl
 /bench/bench_evals.jsonl
+# Phase 7 Python SDK: local venv, build caches, pytest caches
+/.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+crates/spiderlily-py/Cargo.lock
+crates/spiderlily-py/target/

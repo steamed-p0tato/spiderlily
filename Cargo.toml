@@ -1,6 +1,12 @@
 [workspace]
 resolver = "2"
 members = ["crates/spiderlily-core", "crates/spiderlily-cli", "crates/spiderlily-server"]
+# spiderlily-py is intentionally NOT a workspace member: it needs
+# `pyo3/extension-module` (libpython at link time), which plain
+# `cargo test/clippy --workspace` and the release cross-builds must never
+# require. Build it with maturin from crates/spiderlily-py instead.
+exclude = ["crates/spiderlily-py"]
+default-members = ["crates/spiderlily-core", "crates/spiderlily-cli", "crates/spiderlily-server"]
 
 [workspace.package]
 version = "0.1.1"
