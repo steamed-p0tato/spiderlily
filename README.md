@@ -97,6 +97,8 @@ spiderlily/
         client.py                 Client, ClientError (stdlib hosted client)
         finetune.py               python -m spiderlily.finetune (offline finetune)
         tui.py                    python -m spiderlily.tui (Rich WARL-styled TUI)
+        builder.py                python -m spiderlily.builder (Layer 2 doc->rules)
+        __main__.py               python -m spiderlily (dispatches to the builder CLI)
       tests/                      pytest suite (SDK, learning, finetune, TUI)
       bench_qps.py                in-process QPS benchmark
       pyproject.toml              maturin build config
@@ -456,6 +458,49 @@ client.set_routes(routes={"billing": "https://llm.example"}, default_route="http
 Errors raise `spiderlily.ClientError` (with `.status` when an HTTP code is
 known).
 
+### Layer 2 rule builder: `python -m spiderlily.builder`
+
+Synthesize new deterministic rules (including `tool_call` rules) from
+plain-text / Markdown / `.docx` / `.pdf` source documents through any
+OpenAI-compatible LLM endpoint, then safely attach them to an existing (or
+new) bot.
+
+- **Zero-dependency ingestion:** `.txt`/`.md` read directly, `.docx` via
+  stdlib `zipfile` + `xml.etree.ElementTree` over `word/document.xml`.
+  `.pdf` uses the optional `pypdf` extra (`pip install spiderlily[ingest]`);
+  a `.pdf` passed without it raises a clear `ImportError` with that hint.
+- **Strict JSON-schema synthesis:** each chunk is sent with
+  `response_format: json_schema` enforcing a `{ "rules": [...] }` payload
+  matching `schemas/rule_schema.json` (optional `tool_call`, `all_of`,
+  `avoid`, `slots`, `domain`, `priority`). Malformed JSON is retried up to 3
+  times; invalid rules are dropped with a warning.
+- **No bricked bots:** the merged pack is validated in-process via
+  `spiderlily.Engine.from_json(...)` before any file is written.
+
+```python
+from spiderlily import RuleBuilder, attach_rules, build_and_attach
+
+builder = RuleBuilder("http://localhost:8080", api_key="sk-...")
+rules = builder.from_text(open("policy.md").read(),
+                          tools=[{"name": "initiate_refund",
+                                  "required_slots": ["order_id"]}])[0]
+merged = attach_rules("examples/domain-support-50.json", rules)[0]
+build_and_attach(builder, ["policy.pdf", "faq.docx"],
+                 base_pack="examples/domain-support-50.json",
+                 out_json="support-v2.json", out_lily="support-v2.lily")
+```
+
+CLI:
+
+```sh
+python -m spiderlily.builder \
+  --input policy.pdf --input faq.docx \
+  --text "If user asks for a refund, ask for order_id and call initiate_refund" \
+  --attach examples/domain-support-50.json \
+  --llm-url http://localhost:8080 --model gpt-4o-mini \
+  --out support-v2.json --compile support-v2.lily
+```
+
 ### Offline rulebook finetuning: `python -m spiderlily.finetune`
 
 Closed-loop, escalation-driven rulebook improvement. It ingests
@@ -495,7 +540,7 @@ cargo clippy --workspace --all-targets
 
 ```sh
 .venv/bin/python -m pytest crates/spiderlily-py/tests -q
-#   35 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 7 TUI, 5 tools
+#   50 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 7 TUI, 5 tools, 15 builder
 
 cd crates/spiderlily-py
 python bench_qps.py                # venv active; in-process QPS benchmark on the compiled pack

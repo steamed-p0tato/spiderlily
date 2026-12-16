@@ -2,6 +2,12 @@
 requires = ["maturin>=1.7,<2"]
 build-backend = "maturin"
 
+# Optional document-ingestion extra for the Layer 2 Rule Builder
+# (`spiderlily.builder`): enables `.pdf` source extraction. The builder's
+# `.txt`/`.md`/`.docx` paths are stdlib-only and need no extras.
+[project.optional-dependencies]
+ingest = ["pypdf>=4.0"]
+
 [project]
 name = "spiderlily"
 version = "0.1.1"

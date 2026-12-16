@@ -9,6 +9,16 @@ here — :class:`CascadeEngine`, :class:`LearningCascade`, and :class:`Client`
 from __future__ import annotations
 
 from ._spiderlily import SAFETY_PRIORITY_MIN, Engine, Response, Session, compile, is_lily_bytes, load
+from .builder import (
+    BuildReport,
+    BuilderError,
+    LlmError,
+    RuleBuilder,
+    attach_rules,
+    build_and_attach,
+    chunk_text,
+    extract_text,
+)
 from .cascade import CascadeEngine, LearningCascade, UpstreamError
 from .client import Client, ClientError
 
@@ -26,5 +36,14 @@ __all__ = [
     "load",
     "compile",
     "is_lily_bytes",
+    # Layer 2 rule builder
+    "RuleBuilder",
+    "BuildReport",
+    "BuilderError",
+    "LlmError",
+    "extract_text",
+    "chunk_text",
+    "attach_rules",
+    "build_and_attach",
     "__version__",
 ]
