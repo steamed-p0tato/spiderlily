@@ -6,8 +6,30 @@
 
 A fast, scalable, zero-LLM conversational rule engine in Rust.
 
-**Status: v0.1.1** — deterministic engine, Claude-style TUI (`lily`), and
-single-command installers for Linux, macOS, and Windows.
+**Status: v0.1.1** — deterministic Rust engine (`core` / `cli` / `server`),
+native Python SDK (`spiderlily-py`, PyO3) with a Rich terminal UI
+(`python -m spiderlily.tui`), live escalation→rule learning, offline rulebook
+finetuning, and single-command installers for Linux, macOS, and Windows.
+
+## How it works (at a glance)
+
+1. **Answer deterministically.** Every turn is normalized and matched against
+   pre-compiled triggers in-process — microseconds, no network, no LLM.
+2. **Abstain when unsure.** If confidence falls below the threshold
+   (default `0.35`), the engine escalates instead of guessing.
+3. **Escalate as a managed step.** `CascadeEngine` forwards escalations to an
+   upstream LLM only when configured and needed; local hits never leave the
+   process.
+4. **Learn live (optional).** `LearningCascade` asks the upstream LLM and
+   stores the answer as a deterministic rule, so repeats are answered locally
+   next time.
+5. **Finetune offline (optional).** `spiderlily.finetune` ingests escalation
+   logs and hill-climbs rule patches against an OpenAI-compatible LLM,
+   committing only patches that fix the missed query with zero regression.
+
+Runtime LLM dependency: **none.** `spiderlily-core` and `spiderlily-server`
+are 100% deterministic; LLMs are only an offline authoring/upstream-escalation
+tool.
 
 ## Install
 
@@ -27,32 +49,57 @@ irm https://raw.githubusercontent.com/steamed-p0tato/spiderlily/main/install.ps1
 If the install dir isn't on your `PATH` yet (`~/.local/bin` on Unix,
 `%LOCALAPPDATA%\spiderlily\bin` on Windows — the installer tells you and, on
 Windows, updates it for you), add it and restart your terminal, then run
-`lily` anywhere — that launches the interactive TUI (type a message and hit
-Enter; `/help` lists commands, `/exit` quits). Prefer building from source?
-See [Usage](#usage) below (`cargo run -p spiderlily-cli --bin lily`).
+`lily` anywhere — that launches the Rust binary's interactive TUI (type a
+message and hit Enter; `/help` lists commands, `/exit` quits). Prefer building
+from source? See [Usage](#usage) below (`cargo run -p spiderlily-cli --bin lily`).
+
+For the Python-powered Rich TUI and SDK, see [Rich TUI](#rich-tui) and
+[Python SDK](#python-sdk).
 
 ## Layout
 
 ```
 spiderlily/
-  Cargo.toml                    workspace (spiderlily-core + spiderlily-cli)
-  ARCHITECTURE.md               Phase 1: pybot extraction (approved)
+  Cargo.toml                    workspace (spiderlily-core + spiderlily-cli + spiderlily-server;
+                                crates/spiderlily-py is deliberately excluded)
+  ARCHITECTURE.md               Phase 1: architecture extraction
+  BENCHMARK.md                  benchmark results (PyBot vs SpiderLily)
+  install.sh / install.ps1      one-line release installers (install `lily`)
   assets/
     logo.png                    project logo (README header)
     demo.gif                    terminal demo (Usage section)
+  bench/                        benchmark packs, eval suites, raw results
+  docs/
+    RUNNING.md                  fresh-clone setup, bash/fish activation, test gates
+    flowchart.png               architecture flow diagram
   schemas/
     rule_schema.json            JSON Schema (draft 2020-12) for rule packs
   examples/
     sample-pack.json            12-rule sample pack (safety, name/budget
                                 slots, carried topic, no_repeat, fallback)
     evals.jsonl                 13 cases / 18 turns (single + multi-turn)
+    domain-support-50.json      50-rule support pack (default for the Rich TUI)
+    domain-support-evals.jsonl  eval suite for the support pack
   crates/
     spiderlily-core/            engine: normalizer, matcher, SessionMemory,
                                 calibrated arbiter (src/engine.rs,
                                 src/normalizer.rs, types in src/lib.rs)
-    spiderlily-cli/             TUI + REPL + --eval + lily login/deploy/stats (src/main.rs)
+    spiderlily-cli/             Rust binaries `lily` / `spiderlily`: TUI + REPL
+                                + --eval + compile + login/deploy/stats
     spiderlily-server/          multi-tenant HTTP API: OpenAI-compatible proxy,
-                                hot-swappable packs, escalation logs (src/)
+                                hot-swappable packs, escalation logs
+    spiderlily-py/              Python SDK:
+      src/                        PyO3 native extension (Rust)
+      python/spiderlily/
+        _spiderlily.*.so          native Engine / Session / Response (editable install)
+        _spiderlily.pyi           type stubs
+        cascade.py                CascadeEngine, LearningCascade, UpstreamError
+        client.py                 Client, ClientError (stdlib hosted client)
+        finetune.py               python -m spiderlily.finetune (offline finetune)
+        tui.py                    python -m spiderlily.tui (Rich WARL-styled TUI)
+      tests/                      pytest suite (SDK, learning, finetune, TUI)
+      bench_qps.py                in-process QPS benchmark
+      pyproject.toml              maturin build config
 ```
 
 ## Rule packs
@@ -66,7 +113,17 @@ empty `responses`, and out-of-range `priority`/`confidence_weight`, then
 pre-compiles phrases into one aho-corasick automaton, regexes into
 per-rule `RegexSet`s, and slot extractors into compiled `Regex`es.
 
-Engine semantics:
+### Compiled `.lily` packs
+
+`lily compile <pack.json>` writes a `LILY` binary: `LILY` magic + `u16`
+version (`1`) + `u32` payload length + `u32` FNV-1a checksum (14-byte
+header), then a bincode payload. Compilation pre-indexes triggers so cold
+loads are ~2.5× faster (10 MB vs 5.8 MB for the 4880-rule bench pack —
+indexes included). Replies are bit-identical to the JSON pack (excluding
+`latency_us`). Loaders sniff the full 14-byte header (`is_lily_bytes`), so
+`.json` and `.lily` paths are interchangeable anywhere a pack is accepted.
+
+### Engine semantics
 
 - **Safety band:** matching rules with `priority >= 9000` win outright
   (highest priority first), confidence 1.0, never escalate. Everything
@@ -87,14 +144,72 @@ Engine semantics:
   `no_repeat: true` pools a candidate out while a fresh alternative exists
   if it would repeat the last bot reply verbatim.
 
-## Usage
+## Rich TUI
+
+`python -m spiderlily.tui` is the Rich-based terminal UI (UI in Python +
+Rich; inference runs in-process through the native Rust SDK). It renders:
+
+- a bordered welcome panel with plain `PACK` / `RULES` / `LOADED` / `ENGINE`
+  readouts,
+- chat turns with `▌` sigils and semantic colors — moss = rule hit,
+  amber = escalated, blood = `SAFETY` override,
+- bordered `/rules [filter]` and `/slots` tables, `/help`, and a footer with
+  pack, threshold, turns, escalations, slots, and p50 latency.
+
+### Setup and run
+
+From the repo root (bash/zsh shown; fish instructions in
+[docs/RUNNING.md](docs/RUNNING.md)):
+
+```sh
+python -m venv .venv
+source .venv/bin/activate          # fish: . .venv/bin/activate.fish
+pip install -U "maturin>=1" rich
+(cd crates/spiderlily-py && maturin develop --release)  # editable install into .venv
+python -m spiderlily.tui           # defaults to examples/domain-support-50.json
+# or without activating the venv:
+.venv/bin/python -m spiderlily.tui [pack.json|.lily]
+```
+
+If `python -m spiderlily.tui` says `No module named 'spiderlily'`, you're on
+the system Python rather than the venv interpreter — activate the venv (or
+use `.venv/bin/python`); the package is on `sys.path` only through the
+editable install.
+
+### Commands and flags
+
+| Input | Effect |
+|---|---|
+| `/help` | Show command help |
+| `/reset` | Clear session memory (slots and carried topic) |
+| `/slots` | List captured session slots |
+| `/rules [filter]` | List compiled rules, optionally filtered by id/domain |
+| `/threshold <0.0–1.0>` | Set the abstention threshold live |
+| `/exit` / `/quit` | Quit (Ctrl+C / Ctrl+D also work) |
+
+```sh
+python -m spiderlily.tui [pack] [--pack-label LABEL]
+    [--upstream-url URL] [--upstream-key KEY] [--learn]
+```
+
+- `pack` — `.json` or `.lily`; defaults to `examples/domain-support-50.json`.
+- `--upstream-url URL` — enables live LLM escalation via `LearningCascade`.
+  Local hits are still answered deterministically; only escalated turns are
+  forwarded to the upstream `/v1/chat/completions` endpoint.
+- `--upstream-key KEY` — bearer key for the upstream LLM endpoint.
+- `--learn` — store escalated answers as new rules. Requires an editable
+  **JSON** pack (`.lily` packs are compiled and therefore forward-only: the
+  TUI disables learning when the pack is `.lily`).
+
+## Usage (Rust CLI)
 
 <p align="center">
   <img src="assets/demo.gif" alt="SpiderLily terminal demo" width="760">
 </p>
 
 ```sh
-# Interactive TUI (default on a TTY; `lily` = same binary, built-in pack)
+# Rust binary's interactive TUI (secondary alt-screen front-end; `lily` = same
+# binary, built-in pack). The Rich TUI above is the primary UI.
 cargo run -p spiderlily-cli --bin lily
 #   bottom-docked input, auto-suggesting /, scrollable history,
 #   /help /reset /slots /rules [filter] /threshold <0-1> /load <pack> /exit
@@ -105,8 +220,7 @@ cargo run -p spiderlily-cli --bin lily
 # Single-shot query (no TUI)
 cargo run -p spiderlily-cli --bin lily -- -p "track my order ord-123456" -v
 
-# Compiled packs: pre-index once, cold-load ~2.5x faster (10 MB vs 5.8 MB for
-# the 4880-rule bench pack — indexes included, replies bit-identical)
+# Compiled packs: pre-index once, cold-load ~2.5x faster; replies bit-identical
 cargo run -p spiderlily-cli --bin lily -- compile examples/domain-support-50.json
 cargo run -p spiderlily-cli -- --rules examples/domain-support-50.lily --eval examples/domain-support-evals.jsonl
 
@@ -129,6 +243,7 @@ cargo run -p spiderlily-cli -- --rules examples/sample-pack.json --eval examples
 ```
 
 ### Hosted API (`spiderlily-server` + cloud commands)
+
 One binary serves many tenants, each with its own hot-swappable rule pack,
 plus an OpenAI-compatible endpoint with upstream escalation forwarding:
 
@@ -163,6 +278,157 @@ domain, scored on a scratch session) → tenant `default_route` → legacy
 takes `{"routes": {domain: url}, "default_route": url}` (absent fields are
 kept; `""` clears the default); domains are matched case-insensitively.
 
+## Python SDK
+
+Native in-process inference via PyO3/maturin (`.lily` + `.json`), plus a
+stdlib-only hosted client, tiered cascade/learning, offline finetuning, and
+the Rich TUI. `crates/spiderlily-py` is deliberately excluded from the Cargo
+workspace so `cargo test/clippy --workspace` and the release cross-builds
+never need `libpython`.
+
+### Setup
+
+```sh
+python -m venv .venv
+source .venv/bin/activate          # fish: . .venv/bin/activate.fish
+pip install -U "maturin>=1" rich
+(cd crates/spiderlily-py && maturin develop --release)  # builds native .so into .venv
+```
+
+`maturin develop` installs the repo's `crates/spiderlily-py/python/spiderlily`
+package *editable*, so edits to `.py` files take effect immediately. Full
+setup notes: [docs/RUNNING.md](docs/RUNNING.md).
+
+### Native engine
+
+```python
+import spiderlily
+
+engine = spiderlily.load("examples/domain-support-50.lily")  # or .json
+session = spiderlily.Session()
+res = engine.respond("track my order ord-123456", session)   # GIL released
+print(res.reply, res.confidence, res.rule_id, res.latency_us)
+```
+
+- `spiderlily.load(path)` — load `.json` or `.lily` (header sniffed).
+- `spiderlily.compile(input_json, output_lily)` — compile JSON → `.lily`.
+- `spiderlily.is_lily_bytes(data)` — true iff `data` carries the full
+  14-byte `LILY` header.
+- `spiderlily.SAFETY_PRIORITY_MIN` — `9000` (safety-band priority threshold).
+- `Engine`: `from_file`, `from_json`, `from_lily_bytes`, `respond(text,
+  session=None, threshold=None)`, `save_lily(path)`, `to_lily_bytes()`,
+  `rule_count` (property), `rules_summary()`, `rule_priority(rule_id)`,
+  `threshold` (property), `set_threshold(value)`.
+- `Response`: `reply`, `confidence`, `rule_id`, `escalate`, `latency_us`,
+  `domain`, `is_safety`, `to_dict()`.
+- `Session`: `slots` (dict), `reset()`, `len(session)`.
+- `Engine.respond` releases the GIL during matching, so multi-threaded
+  Python apps scale across cores.
+
+### Escalation: `CascadeEngine`
+
+Local hits are answered in-process; an escalated turn is forwarded to the
+upstream `/v1/chat/completions` endpoint when configured (otherwise the local
+escalation stands). Returned dicts carry the native response fields plus
+`escalated: bool` and `upstream: bool`.
+
+```python
+cascade = spiderlily.CascadeEngine(
+    engine,
+    upstream_url="https://api.example.com",
+    upstream_key="sk-...",          # optional
+    model="spiderlily",             # optional
+    timeout=30.0,
+)
+out = cascade.respond("something out of distribution", session)
+# out["reply"], out["escalated"], out["upstream"], out["latency_us"], ...
+```
+
+`CascadeEngine.from_file(path, upstream_url=..., ...)` loads a `.json` or
+`.lily` pack and wraps it in one call. Transport/HTTP failures raise
+`spiderlily.UpstreamError`.
+
+### Live learning: `LearningCascade` (Layer 1)
+
+Extends `CascadeEngine` with "store the escalation as a new rule." When a
+turn escalates and the upstream LLM answers it, the engine mints a
+deterministic rule from that exchange and re-compiles the pack in memory, so
+the next time a similar question arrives it is answered locally with no
+second upstream call.
+
+Minted rule shape (all stdlib, no LLM involved in the mint):
+
+- `id` — `learned.<slug>` (unique, regenerated on collision)
+- `domain` — `learned`
+- `triggers` — the whole normalized question as an exact-match phrase
+  (aho-corasick multi-word match; **no bare keywords**, so it cannot swallow
+  unrelated questions that merely share a word)
+- `responses` — the upstream LLM answer, verbatim
+- `topic` — `learned`; `priority` — `0`
+
+```python
+learn = spiderlily.LearningCascade.from_file(
+    "examples/domain-support-50.json",     # must be editable JSON; raises on .lily
+    upstream_url="https://api.example.com",
+    upstream_key="sk-...",
+    learn=True,                            # False = forward-only
+    max_learned=200,                       # cap minted rules per process
+)
+out = learn.respond("a previously unseen question", session)
+# out["learned"] is True when the answer was stored as a rule
+print(learn.learned_count, learn.learned_rules())
+learn.to_pack()                            # current (learned) pack as dict
+learn.export_lily("learned-pack.lily")     # compiled pack for redeploy
+```
+
+Failure behavior: upstream failure keeps the local escalation and mints
+nothing; `learn=False` forwards without storing; `max_learned` caps growth.
+
+### Hosted client: `Client`
+
+Stdlib-only client for `spiderlily-server` (`urllib.request`):
+
+```python
+client = spiderlily.Client("https://api.example.com", api_key="sl_live_...")
+client.respond("hello", session_id="s1")
+client.chat([{"role": "user", "content": "hi"}])
+client.deploy("examples/domain-support-50.lily")  # .lily as octet-stream, .json as JSON
+client.stats()
+client.get_routes()
+client.set_routes(routes={"billing": "https://llm.example"}, default_route="https://fallback.example")
+```
+
+Errors raise `spiderlily.ClientError` (with `.status` when an HTTP code is
+known).
+
+### Offline rulebook finetuning: `python -m spiderlily.finetune`
+
+Closed-loop, escalation-driven rulebook improvement. It ingests
+`escalations.jsonl` logs (the format `spiderlily-server` writes — entries
+carry `query`, `confidence`, optional `expected_reply`), clusters missed
+queries, asks any OpenAI-compatible LLM endpoint for strict JSON-schema rule
+patches, then hill-climbs: **every patch is verified in-process with the
+native SDK and committed only if the missed query is resolved with zero
+regression** (eval accuracy must not drop; OOD false positives must not
+rise). Output is a reviewed JSON pack (plus optional compiled `.lily`) for
+`lily deploy`.
+
+```sh
+python -m spiderlily.finetune \
+  --pack examples/domain-support-50.json \
+  --escalations data/escalations.jsonl \
+  --eval examples/domain-support-evals.jsonl \
+  --out improved-pack.json \
+  --compile improved-pack.lily \
+  --llm-url http://localhost:8080 --model default \
+  [--api-key "$LLM_API_KEY"] [--max-clusters 10] [--min-count 1] \
+  [--timeout 120] [--dry-run]
+```
+
+The `--pack` must be an editable JSON pack. `--dry-run` requests patches
+without writing/committing anything. Runtime LLM dependency remains zero —
+this is strictly an offline build/update loop.
+
 ## Build / test
 
 ```sh
@@ -170,31 +436,17 @@ cargo test --workspace     # 126 tests: core + CLI/TUI/cloud + server integratio
 cargo clippy --workspace --all-targets
 ```
 
-### Python SDK + Rich TUI (`crates/spiderlily-py`)
-
-Native in-process inference via PyO3/maturin (`.lily` + `.json`), plus a
-stdlib-only hosted client and a Rich terminal UI (`spiderlily.tui`).
-Deliberately excluded from the Cargo workspace so
-`cargo test/clippy --workspace` and the release cross-builds never need
-`libpython`. Full setup notes: [docs/RUNNING.md](docs/RUNNING.md).
+### Python tests and benchmark
 
 ```sh
-python -m venv .venv            # from the repo root
-source .venv/bin/activate       # bash/zsh — fish: . .venv/bin/activate.fish
-pip install -U "maturin>=1" rich
-maturin develop --release       # from crates/spiderlily-py — builds into .venv
-python -m spiderlily.tui        # Rich WARL-styled REPL (no venv? use .venv/bin/python -m spiderlily.tui)
-pytest crates/spiderlily-py/tests -q   # 30 tests: parity, slots, cascade, client, TUI
+.venv/bin/python -m pytest crates/spiderlily-py/tests -q
+#   30 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 7 TUI
+
+cd crates/spiderlily-py
+python bench_qps.py                # venv active; in-process QPS benchmark on the compiled pack
 ```
 
-Running `python -m spiderlily.tui` with `No module named 'spiderlily'` means
-you're on the system Python rather than the venv interpreter.
-
-```python
-import spiderlily
-engine = spiderlily.load("domain-support-50.lily")
-session = spiderlily.Session()
-res = engine.respond("track my order ord-123456", session)  # GIL released
-cascade = spiderlily.CascadeEngine(engine, upstream_url="https://api.example.com")
-client = spiderlily.Client("https://api.example.com", api_key="sl_live_...")
-```
+The Cargo workspace intentionally excludes `crates/spiderlily-py`; the
+release workflow (`.github/workflows/release.yml`) and workspace
+`cargo test/clippy` need no `libpython`. See [docs/RUNNING.md](docs/RUNNING.md)
+for fresh-clone setup and the fish-vs-bash activation note.
