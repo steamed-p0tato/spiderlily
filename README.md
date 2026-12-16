@@ -458,6 +458,18 @@ client.set_routes(routes={"billing": "https://llm.example"}, default_route="http
 Errors raise `spiderlily.ClientError` (with `.status` when an HTTP code is
 known).
 
+#### Changelog (this repo)
+
+- **0.2.0** (2026-12-17) — Partner's release batch: GitHub Actions CI,
+  `lily-audit` CLI (escalation-log → repeatable-traffic + bill-decay SVG),
+  `LearningCascade(shadow=True)` efficacy gate, escalation-log flush fix.
+  See `CHANGELOG.md`.
+- **0.2.1-dev** (this branch) — Layer 2 Rule Builder (`spiderlily.builder`:
+  doc → rules via any OpenAI-compatible LLM, safe attach/merge), deterministic
+  tool calling end-to-end (core `tool_call` → OpenAI `tool_calls` wire →
+  `CascadeEngine.register_tool`), Rich TUI wired to the shadow gate,
+  `__version__ = "0.2.0"` + TUI shadow commands.
+
 ### Shadow-gated learning (`LearningCascade(shadow=True)`)
 
 Learned rules do **not** ship the moment an LLM answers an escalation —
@@ -475,7 +487,10 @@ n = c.promote(min_agree=2)                       # promote proven rules
 ```
 
 The Rich TUI exposes it: run with `--shadow` and use `/shadow` to inspect
-the table or `/shadow promote` to promote proven rules.
+the table or `/shadow promote` to promote proven rules. Note the gate
+keys on the normalized question phrase: a repeat earns `agree` only when
+the upstream gives the **same** answer, so `promote(min_agree=2)` needs two
+agreed repetitions of the same question.
 
 ### Audit tooling (`tools/lily-audit`)
 
