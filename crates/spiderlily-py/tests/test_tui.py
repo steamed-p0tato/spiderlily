@@ -90,3 +90,14 @@ def test_parse_slash():
 def test_fmt_latency():
     assert tui._fmt_latency(5) == "5µs"
     assert tui._fmt_latency(1500) == "1.5ms"
+
+def test_shadow_table_and_help_hint(cap_console):
+    import spiderlily.tui as t
+    stats = [{"rule_id": "learned.refund", "agree": 2},
+             {"rule_id": "learned.ship", "agree": 1}]
+    table = t._shadow_table(stats)
+    t.console.print(t.Padding(table, (0, 2, 0, 0)))
+    out = cap_console.getvalue()
+    assert "learned.refund" in out and "agreement" in out
+    t._render_help_hint()
+    assert "/help" in cap_console.getvalue()

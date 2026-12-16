@@ -22,7 +22,7 @@ from .builder import (
 from .cascade import CascadeEngine, LearningCascade, UpstreamError
 from .client import Client, ClientError
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 __all__ = [
     "SAFETY_PRIORITY_MIN",
     "Engine",

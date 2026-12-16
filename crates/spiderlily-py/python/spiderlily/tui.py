@@ -166,12 +166,31 @@ def render_slots(session: Session) -> None:
     console.print(Padding(table, (0, 2, 0, 0)))
 
 
+def _shadow_table(stats: list[dict]) -> Table:
+    """WARL-styled square table of the shadow agreement gate."""
+    table = Table(box=box.SQUARE, expand=False, padding=(0, 1))
+    table.add_column("rule", style="#6f8f8f")
+    table.add_column("agreement", style="#858a91")
+    table.add_column("status", style="#858a91")
+    for s in stats:
+        agree = s.get("agree", 0)
+        status = "promote-ready" if agree >= 2 else "parked"
+        style = "#7c8a66" if agree >= 2 else "#a8794a"
+        table.add_row(s.get("rule_id", s.get("id", "?")), str(agree), Text(status, style=style))
+    return table
+
+
+def _render_help_hint() -> None:
+    console.print(Text("(type /help to list commands)", style="ghost"))
+
+
 def render_help() -> None:
     lines = [
         ("/help", "show this help"),
         ("/reset", "clear session memory"),
         ("/slots", "list captured slots"),
         ("/rules [filter]", "list compiled rules"),
+        ("/shadow [promote]", "shadow table / promote proven rules (--shadow mode)"),
         ("/threshold <0.0–1.0>", "set the abstention threshold"),
         ("/exit", "quit (Ctrl+C / Ctrl+D work too)"),
     ]
@@ -230,6 +249,20 @@ def repl(engine, pack_label: str, version: str, load_ms: float,
                 render_slots(session)
             elif cmd == "rules":
                 render_rules_summary(engine, pack_label, arg)
+            elif cmd == "shadow":
+                if cascade is None or not getattr(cascade, "shadow", False):
+                    console.print(Text(
+                        "(shadow learning off — run with --shadow to gate rules behind agreement)",
+                        style="ghost"))
+                elif arg == "promote":
+                    n = cascade.promote()
+                    console.print(Text(f"{n} shadow rule(s) promoted to the served pack", style="ok"))
+                else:
+                    stats = cascade.shadow_stats()
+                    if not stats:
+                        console.print(Text("(no shadow rules parked yet)", style="ghost"))
+                    else:
+                        console.print(Padding(_shadow_table(stats), (0, 2, 0, 0)))
             elif cmd == "threshold":
                 try:
                     val = float(arg)
@@ -245,6 +278,7 @@ def repl(engine, pack_label: str, version: str, load_ms: float,
                 break
             else:
                 console.print(Text(f"unknown command: /{text}", style="err"))
+                _render_help_hint()
             _footer(engine, pack_label, turns, escalated, len(session.slots), latencies)
             continue
 
@@ -316,6 +350,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--upstream-url", default=None, help="enable live LLM escalation")
     ap.add_argument("--upstream-key", default=None)
     ap.add_argument("--learn", action="store_true", help="store escalated answers as new rules")
+    ap.add_argument("--shadow", action="store_true",
+                    help="shadow-gate learned rules: park them until agreement proves them")
     args = ap.parse_args(argv)
 
     engine, label, load_ms = _load(args.pack, args.pack_label)
@@ -339,10 +375,12 @@ def _make_cascade(args, engine) -> LearningCascade:
         return LearningCascade.from_file(
             str(src), upstream_url=args.upstream_url,
             upstream_key=args.upstream_key, learn=args.learn,
+            shadow=args.shadow,
         )
     return LearningCascade(
         engine, upstream_url=args.upstream_url,
         upstream_key=args.upstream_key, learn=False,
+        shadow=args.shadow,
     )
 
 

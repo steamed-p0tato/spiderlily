@@ -458,6 +458,37 @@ client.set_routes(routes={"billing": "https://llm.example"}, default_route="http
 Errors raise `spiderlily.ClientError` (with `.status` when an HTTP code is
 known).
 
+### Shadow-gated learning (`LearningCascade(shadow=True)`)
+
+Learned rules do **not** ship the moment an LLM answers an escalation —
+with `shadow=True` each minted rule parks in a shadow table and is served
+only after `promote(min_agree=2)` proves it on repeated live traffic
+(`shadow_stats()` lists parked rules with their agreement counts). This is
+the efficacy gate: the bot keeps escalating (and staying correct) until a
+learned answer has been seen and agreed enough to trust it locally.
+
+```python
+c = spiderlily.LearningCascade(engine, upstream_url=..., shadow=True)
+c.respond("never-seen question", session)      # parks in the shadow table
+c.shadow_stats()                                 # [{rule_id, agree, ...}]
+n = c.promote(min_agree=2)                       # promote proven rules
+```
+
+The Rich TUI exposes it: run with `--shadow` and use `/shadow` to inspect
+the table or `/shadow promote` to promote proven rules.
+
+### Audit tooling (`tools/lily-audit`)
+
+`lily-audit` reads a `spiderlily-server` escalation log (JSONL) and reports
+the repeatable share of traffic plus projected monthly cost savings,
+rendering the bill-decay curve as plain SVG. Stdlib-only; reuses the
+`spiderlily.finetune` clustering.
+
+```sh
+pip install -e tools/lily-audit
+lily-audit data/escalations/<tenant>.jsonl --out decay.svg
+```
+
 ### Layer 2 rule builder: `python -m spiderlily.builder`
 
 Synthesize new deterministic rules (including `tool_call` rules) from
