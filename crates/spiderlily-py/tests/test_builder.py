@@ -284,3 +284,39 @@ def test_extract_text_unsupported_type():
     with tempfile.NamedTemporaryFile(suffix=".xyz") as tf:
         with pytest.raises(Exception):
             extract_text(tf.name)
+
+def test_build_and_attach_shadow_gate_tags_tool_rules(tmp_path, monkeypatch):
+    payload = {"rules": [
+        {"id": "refund.request", "domain": "billing",
+         "triggers": {"keywords": ["refund"]}, "responses": ["ok"],
+         "tool_call": {"name": "initiate_refund",
+                        "arguments": {"order_id": "{order_id}"},
+                        "required_slots": ["order_id"]}},
+        {"id": "faq.ship", "domain": "orders",
+         "triggers": {"keywords": ["ship"]}, "responses": ["via carrier"]},
+    ]}
+    mock = MockLlm(payload)
+    builder = RuleBuilder(mock.base, model="m")
+    base = tmp_path / "base.json"
+    base.write_text(json.dumps(BASE_PACK))
+    out = tmp_path / "merged.json"
+    try:
+        build_and_attach(
+            builder,
+            sources=["A refund policy: request a refund within 30 days."],
+            base_pack=base,
+            out_json=out,
+            shadow_gate=True,
+            min_agree=3,
+        )
+    finally:
+        mock.close()
+    merged = json.loads(out.read_text())
+    by_id = {r["id"]: r for r in merged["rules"]}
+    # Tool rule got tagged for the shadow gate.
+    assert by_id["refund.request"]["tool_call"]["shadow"] is True
+    assert by_id["refund.request"]["tool_call"]["min_agree"] == 3
+    # Non-tool rule untouched.
+    assert "tool_call" not in by_id["faq.ship"]
+    # Merged pack still compiles through the native engine (no bricked bot).
+    spiderlily.Engine.from_json(json.dumps(merged))

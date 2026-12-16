@@ -114,6 +114,17 @@ _RULES_JSON_SCHEMA = {
                             },
                             "required_slots": {"type": "array", "items": {"type": "string"}},
                             "missing_slot_reply": {"type": ["string", "null"]},
+                            "shadow": {
+                                "type": "boolean",
+                                "default": False,
+                                "description": "Opt-in to the shadow efficacy gate (LearningCascade(shadow=True)): the rule parks until promote(min_agree) proves it."
+                            },
+                            "min_agree": {
+                                "type": "integer",
+                                "default": 2,
+                                "minimum": 1,
+                                "description": "Agreement count before a shadow rule is promoted (used when shadow=true)."
+                            }
                         },
                     },
                 },
@@ -590,6 +601,24 @@ def _validate_pack(pack: dict) -> None:
         raise BuilderError(f"merged pack fails native validation: {e}") from e
 
 
+def _tag_shadow(pack: dict, min_agree: int) -> None:
+    """Route tool_call rules through the shadow efficacy gate.
+
+    Adds ``shadow: True`` to each ``tool_call`` spec so a downstream
+    ``LearningCascade(shadow=True)`` parks the rule instead of serving it
+    until ``promote(min_agree)``. The engine stays deterministic: this is
+    only a declarative tag on the rule data.
+    """
+    for rule in pack.get("rules", []):
+        tc = rule.get("tool_call")
+        if tc is None:
+            continue
+        spec = dict(tc)
+        spec["shadow"] = True
+        spec.setdefault("min_agree", min_agree)
+        rule["tool_call"] = spec
+
+
 def build_and_attach(
     builder: RuleBuilder,
     sources: list[Union[str, Path]],
@@ -599,11 +628,20 @@ def build_and_attach(
     instructions: Optional[str] = None,
     tools: Optional[list[dict]] = None,
     on_conflict: Literal["skip", "rename", "overwrite"] = "rename",
+    shadow_gate: bool = False,
+    min_agree: int = 2,
 ) -> BuildReport:
     """End-to-end: extract -> synthesize -> merge -> save JSON + compile .lily.
 
     ``out_json`` / ``out_lily`` are optional; when given, the merged pack is
     written there and compiled to ``.lily`` (native ``spiderlily.compile``).
+
+    ``shadow_gate=True`` routes every new ``tool_call`` rule through the
+    partner's efficacy gate: it is emitted with a ``shadow: True`` flag so
+    ``LearningCascade(shadow=True)`` parks it (never served) until
+    ``promote(min_agree)`` proves it on repeated live traffic. Non-tool
+    rules are left unchanged. The gate is a declarative tag on the rule —
+    the engine itself stays deterministic.
     """
     report = BuildReport()
     all_new: list[dict] = []
@@ -615,6 +653,8 @@ def build_and_attach(
         report.warnings.extend(sub.warnings)
         all_new.extend(rules)
     merged, merge_report = attach_rules(base_pack, all_new, on_conflict=on_conflict)
+    if shadow_gate:
+        _tag_shadow(merged, min_agree)
     report.rules_added = merge_report.rules_added
     report.rules_skipped = merge_report.rules_skipped
     report.warnings.extend(merge_report.warnings)
@@ -664,6 +704,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--on-conflict", default="rename",
                     choices=["skip", "rename", "overwrite"],
                     help="rule-id collision policy (default: rename)")
+    ap.add_argument("--shadow-gate", action="store_true",
+                    help="tag new tool_call rules for the shadow efficacy gate")
+    ap.add_argument("--min-agree", type=int, default=2,
+                    help="agreement count before a shadow rule promotes (default: 2)")
     ap.add_argument("--tool", action="append", default=[], metavar="JSON",
                     help="tool definition JSON: {name, description, required_slots}; repeatable")
     ap.add_argument("--instructions", default=None, help="extra synthesis guidance")
@@ -713,6 +757,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             instructions=args.instructions,
             tools=tools,
             on_conflict=args.on_conflict,
+            shadow_gate=args.shadow_gate,
+            min_agree=args.min_agree,
         )
     except (BuilderError, LlmError, ImportError) as e:
         print(f"error: {e}", file=sys.stderr)

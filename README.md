@@ -545,7 +545,16 @@ python -m spiderlily.builder \
   --attach examples/domain-support-50.json \
   --llm-url http://localhost:8080 --model gpt-4o-mini \
   --out support-v2.json --compile support-v2.lily
+
+# Route every new tool_call rule through the shadow efficacy gate:
+python -m spiderlily.builder --input policy.md --attach base.json \
+  --out support-v2.json --shadow-gate --min-agree 3
 ```
+
+`--shadow-gate` tags each new `tool_call` rule with `shadow: true` +
+`min_agree` so a downstream `LearningCascade(shadow=True)` parks it
+instead of serving it until `promote(min_agree)` proves it on live traffic.
+Non-tool rules are untouched; the engine stays deterministic.
 
 ### Offline rulebook finetuning: `python -m spiderlily.finetune`
 
@@ -586,8 +595,8 @@ cargo clippy --workspace --all-targets
 
 ```sh
 .venv/bin/python -m pytest crates/spiderlily-py/tests -q
-#   62 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 10 TUI,
-#              5 tools, 15 builder, 4 shadow, 5 shadow-promote
+#   63 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 10 TUI,
+#              5 tools, 16 builder, 4 shadow, 5 shadow-promote
 
 cd crates/spiderlily-py
 python bench_qps.py                # venv active; in-process QPS benchmark on the compiled pack
