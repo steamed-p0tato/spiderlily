@@ -166,23 +166,29 @@ kept; `""` clears the default); domains are matched case-insensitively.
 ## Build / test
 
 ```sh
-cargo test --workspace     # 125 tests: core + CLI/TUI/cloud + server integration
+cargo test --workspace     # 126 tests: core + CLI/TUI/cloud + server integration
 cargo clippy --workspace --all-targets
 ```
 
-### Python SDK (`crates/spiderlily-py`)
+### Python SDK + Rich TUI (`crates/spiderlily-py`)
 
 Native in-process inference via PyO3/maturin (`.lily` + `.json`), plus a
-stdlib-only hosted client. Deliberately excluded from the Cargo workspace so
+stdlib-only hosted client and a Rich terminal UI (`spiderlily.tui`).
+Deliberately excluded from the Cargo workspace so
 `cargo test/clippy --workspace` and the release cross-builds never need
-`libpython`:
+`libpython`. Full setup notes: [docs/RUNNING.md](docs/RUNNING.md).
 
 ```sh
-cd crates/spiderlily-py
-maturin develop --release   # builds spiderlily._spiderlily into .venv
-pytest                      # 11 tests: parity, slots, safety, cascade, client
-python bench_qps.py         # ~10.9k QPS, p50 5µs on domain-support-50.lily
+python -m venv .venv            # from the repo root
+source .venv/bin/activate       # bash/zsh — fish: . .venv/bin/activate.fish
+pip install -U "maturin>=1" rich
+maturin develop --release       # from crates/spiderlily-py — builds into .venv
+python -m spiderlily.tui        # Rich WARL-styled REPL (no venv? use .venv/bin/python -m spiderlily.tui)
+pytest crates/spiderlily-py/tests -q   # 30 tests: parity, slots, cascade, client, TUI
 ```
+
+Running `python -m spiderlily.tui` with `No module named 'spiderlily'` means
+you're on the system Python rather than the venv interpreter.
 
 ```python
 import spiderlily
