@@ -18,12 +18,14 @@
 //!    matches (detected in the current turn) above carried-topic matches,
 //!    and [`Rule::no_repeat`] mirrors PyBot's anti-repetition pool.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 pub mod engine;
 pub mod normalizer;
 
-pub use engine::{Engine, EngineError, Response, SessionMemory, Turn, DEFAULT_THRESHOLD, is_lily_bytes};
+pub use engine::{Engine, EngineError, Response, SessionMemory, ToolCall, Turn, DEFAULT_THRESHOLD, is_lily_bytes};
 
 /// Minimum priority of the hard-override safety band (PyBot's `SAFETY = 9000`).
 pub const SAFETY_PRIORITY_MIN: i32 = 9000;
@@ -54,6 +56,27 @@ fn is_false(b: &bool) -> bool {
     !*b
 }
 
+/// Optional deterministic tool call attached to a rule.
+///
+/// When the rule wins and every slot in `required_slots` is present, the
+/// engine emits a [`crate::ToolCall`] with `name` and interpolated
+/// `arguments` (`{slot}` placeholders are resolved like response templates).
+/// When a required slot is missing, no tool call is emitted and
+/// `missing_slot_reply` (falling back to the rule's normal `responses`) is
+/// returned so the user can supply the slot on the next turn.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ToolCallSpec {
+    pub name: String,
+    /// Argument templates, e.g. `{"order_id": "{order_id}"}`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub arguments: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_slots: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing_slot_reply: Option<String>,
+}
+
 /// One declarative rule.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rule {
@@ -80,8 +103,9 @@ pub struct Rule {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slot_extractors: Vec<SlotExtractor>,
     /// Response templates; `{slot}` placeholders interpolate extracted
-    /// slots over session slots. Non-empty (enforced by the JSON schema;
-    /// pack validation proper arrives with the Phase 3 loader).
+    /// slots over session slots. Non-empty for ordinary rules; a rule with
+    /// `tool_call` may leave this empty when the tool call is the whole reply.
+    #[serde(default)]
     pub responses: Vec<String>,
     /// Positive multiplier on this rule's calibrated confidence.
     #[serde(default = "default_confidence_weight")]
@@ -89,6 +113,9 @@ pub struct Rule {
     /// Session mutations applied only if this rule wins the turn.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub memory_writes: Vec<MemoryWrite>,
+    /// Optional deterministic tool call emitted after this rule wins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_call: Option<ToolCallSpec>,
 }
 
 impl Rule {
@@ -324,6 +351,7 @@ mod tests {
             responses: vec!["x".into()],
             confidence_weight: 1.0,
             memory_writes: vec![],
+            tool_call: None,
         };
         assert!(!mk(8999).is_safety());
         assert!(mk(9000).is_safety());
@@ -351,5 +379,33 @@ mod tests {
     fn unknown_memory_write_op_is_rejected() {
         let bad = r#"{ "op": "explode", "slot": "a" }"#;
         assert!(serde_json::from_str::<MemoryWrite>(bad).is_err());
+    }
+
+    #[test]
+    fn tool_call_spec_parses_and_defaults() {
+        let rule: Rule = serde_json::from_str(
+            r#"{"id":"orders.tool","domain":"orders","responses":[],
+                "tool_call":{"name":"get_order_status",
+                             "arguments":{"order_id":"{order_id}"},
+                             "required_slots":["order_id"],
+                             "missing_slot_reply":"Which order?"}}"#,
+        )
+        .expect("tool rule parses");
+        let tc = rule.tool_call.expect("tool_call present");
+        assert_eq!(tc.name, "get_order_status");
+        assert_eq!(tc.arguments.get("order_id").map(String::as_str), Some("{order_id}"));
+        assert_eq!(tc.required_slots, vec!["order_id"]);
+        assert_eq!(tc.missing_slot_reply.as_deref(), Some("Which order?"));
+
+        // Minimal tool_call: only `name` is required.
+        let minimal: Rule = serde_json::from_str(
+            r#"{"id":"x.y","domain":"x","responses":["ok"],"tool_call":{"name":"ping"}}"#,
+        )
+        .expect("minimal tool rule parses");
+        let tc = minimal.tool_call.unwrap();
+        assert_eq!(tc.name, "ping");
+        assert!(tc.arguments.is_empty());
+        assert!(tc.required_slots.is_empty());
+        assert_eq!(tc.missing_slot_reply, None);
     }
 }

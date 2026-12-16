@@ -86,9 +86,9 @@
         },
         "responses": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 0,
           "items": { "type": "string", "minLength": 1 },
-          "description": "Response templates. {slot} placeholders are interpolated from same-turn extracted slots merged over session slots. The engine picks one deterministically (Phase 3). At least one response is required."
+          "description": "Response templates. {slot} placeholders are interpolated from same-turn extracted slots merged over session slots. The engine picks one deterministically (Phase 3). At least one response is required for rules without tool_call; a tool_call rule may leave this empty (reply null, or the rendered reply accompanies the tool call when provided)."
         },
         "confidence_weight": {
           "type": "number",
@@ -102,6 +102,43 @@
           "default": [],
           "items": { "$ref": "#/$defs/memory_write" },
           "description": "Declarative session mutations applied by the engine ONLY if this rule wins the turn. Losing rules' writes are discarded, so no per-candidate SessionMemory clone/deepcopy is needed (Phase 2 adjustment 1). Templates in value are interpolated with extracted slots merged over session slots."
+        },
+        "tool_call": {
+          "oneOf": [
+            { "$ref": "#/$defs/tool_call" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "description": "Optional deterministic tool call emitted after this rule wins (or the safety band wins) and every required slot is present. Missing required slots suppress the tool call and return missing_slot_reply (falling back to responses) with escalate=false so the user can supply the slot next turn."
+        }
+      }
+    },
+    "tool_call": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Tool/function name emitted in the tool call."
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "default": {},
+          "description": "Argument templates. {slot} placeholders are interpolated from merged slots (session + this turn's extracted slots)."
+        },
+        "required_slots": {
+          "type": "array",
+          "default": [],
+          "items": { "$ref": "#/$defs/slot_name" },
+          "description": "Slots that must be present and non-empty before the tool call is emitted."
+        },
+        "missing_slot_reply": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Reply returned instead of the tool call when a required slot is missing; falls back to the rule's normal responses."
         }
       }
     },

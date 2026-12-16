@@ -529,3 +529,129 @@ async fn escalation_routing_follows_precedence() {
     let state2 = AppState::load(&srv.data_dir).await.expect("reload");
     assert_eq!(state2.tenant_count(), 1);
 }
+
+fn pack_tool() -> serde_json::Value {
+    serde_json::json!({
+        "version": 1,
+        "rules": [
+            {
+                "id": "orders.tool",
+                "domain": "orders",
+                "priority": 3000,
+                "triggers": {
+                    "phrases": ["track my order"],
+                    "regex": ["\\bord\\s*[0-9]{5}\\b"]
+                },
+                "slot_extractors": [
+                    { "slot": "order_id", "pattern": "(?:ord\\s+)?([0-9]{5})", "group": 1 }
+                ],
+                "responses": [],
+                "tool_call": {
+                    "name": "get_order_status",
+                    "arguments": { "order_id": "{order_id}" },
+                    "required_slots": ["order_id"],
+                    "missing_slot_reply": "Which order id?"
+                }
+            }
+        ]
+    })
+}
+
+#[tokio::test]
+async fn chat_completions_emits_openai_tool_call_for_tool_rule() {
+    let dir = temp_data_dir("tool-call");
+    let srv = TestServer::boot(dir, None).await;
+    let (status, body) = srv.deploy(&pack_tool()).await;
+    assert_eq!(status, 200, "{body}");
+
+    // Missing slot: normal reply, no tool call.
+    let r = srv.chat("track my order", &[]).await;
+    assert_eq!(r.status().as_u16(), 200);
+    assert_eq!(r.headers().get("x-spiderlily-hit").unwrap(), "true");
+    let body: serde_json::Value = r.json().await.expect("missing json");
+    assert_eq!(body["choices"][0]["finish_reason"], "stop");
+    assert_eq!(body["choices"][0]["message"]["content"], "Which order id?");
+    assert!(body["choices"][0]["message"].get("tool_calls").is_none());
+
+    // Slot present -> OpenAI tool_calls shape + X-Spiderlily-Tool header.
+    let r = srv.chat("track my order ORD-12345", &[]).await;
+    assert_eq!(r.status().as_u16(), 200);
+    assert_eq!(r.headers().get("x-spiderlily-hit").unwrap(), "true");
+    assert_eq!(r.headers().get("x-spiderlily-rule").unwrap(), "orders.tool");
+    assert_eq!(r.headers().get("x-spiderlily-tool").unwrap(), "get_order_status");
+    assert!(r.headers().contains_key("x-spiderlily-latency-us"));
+    let body: serde_json::Value = r.json().await.expect("tool json");
+    assert_eq!(body["object"], "chat.completion");
+    assert_eq!(body["choices"][0]["finish_reason"], "tool_calls");
+    assert!(body["choices"][0]["message"]["content"].is_null());
+    let calls = body["choices"][0]["message"]["tool_calls"]
+        .as_array()
+        .expect("tool_calls array");
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0]["type"], "function");
+    assert!(calls[0]["id"].as_str().unwrap().starts_with("call_sl_"));
+    assert_eq!(calls[0]["function"]["name"], "get_order_status");
+    let args: serde_json::Value =
+        serde_json::from_str(calls[0]["function"]["arguments"].as_str().unwrap()).unwrap();
+    assert_eq!(args["order_id"], "12345");
+
+    // /v1/respond includes tool_call when Some and omits it when None.
+    let (status, body) = srv.respond("track my order ORD-12345").await;
+    assert_eq!(status, 200);
+    assert_eq!(body["tool_call"]["name"], "get_order_status");
+    let (status, body) = srv.respond("track my order").await;
+    assert_eq!(status, 200);
+    assert!(body.get("tool_call").is_none(), "tool_call omitted when None: {body}");
+}
+
+#[tokio::test]
+async fn chat_completions_tool_result_continuation_forwards_upstream() {
+    let upstream = MockUpstream::start().await;
+    let dir = temp_data_dir("tool-cont");
+    let srv = TestServer::boot(dir, Some(upstream.base.clone())).await;
+    let (status, body) = srv.deploy(&pack_tool()).await;
+    assert_eq!(status, 200, "{body}");
+
+    let tool_msgs = serde_json::json!({
+        "model": "test-model",
+        "messages": [
+            { "role": "user", "content": "track my order ORD-12345" },
+            { "role": "assistant", "content": null, "tool_calls": [{
+                "id": "call_sl_deadbeef",
+                "type": "function",
+                "function": { "name": "get_order_status", "arguments": "{\"order_id\":\"12345\"}" }
+            }]},
+            { "role": "tool", "tool_call_id": "call_sl_deadbeef", "content": "{\"status\":\"shipped\"}" }
+        ]
+    });
+    let r = srv
+        .auth(srv.client.post(format!("{}/v1/chat/completions", srv.base)))
+        .json(&tool_msgs)
+        .send()
+        .await
+        .expect("tool continuation");
+    assert_eq!(r.status().as_u16(), 200);
+    assert_eq!(r.headers().get("x-spiderlily-hit").unwrap(), "false");
+    let body: serde_json::Value = r.json().await.expect("continuation json");
+    assert_eq!(body["choices"][0]["message"]["content"], "upstream says hi");
+    assert_eq!(TestServer::upstream_hits(&upstream), 1, "role:tool must forward once");
+    let forwarded: Vec<String> = upstream.seen.lock().unwrap().clone();
+    let fwd: serde_json::Value = serde_json::from_str(&forwarded[0]).unwrap();
+    assert_eq!(fwd["messages"][2]["role"], "tool", "original body forwarded");
+    assert_eq!(fwd["messages"][2]["content"], "{\"status\":\"shipped\"}");
+
+    // Without an upstream configured -> clean escalation payload, not a 400
+    // about a missing user message.
+    let dir2 = temp_data_dir("tool-cont-none");
+    let srv2 = TestServer::boot(dir2, None).await;
+    let r = srv2
+        .auth(srv2.client.post(format!("{}/v1/chat/completions", srv2.base)))
+        .json(&tool_msgs)
+        .send()
+        .await
+        .expect("tool continuation no upstream");
+    assert_eq!(r.status().as_u16(), 200);
+    let body: serde_json::Value = r.json().await.expect("continuation escalation json");
+    assert_eq!(body["object"], "spiderlily.escalation");
+    assert_eq!(body["escalated"], true);
+}

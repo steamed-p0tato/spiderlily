@@ -23,7 +23,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional, Union
+from typing import TYPE_CHECKING, Any, Callable, Optional, Union
 
 if TYPE_CHECKING:  # only for type checkers; never imported at runtime
     from ._spiderlily import Engine as Engine, Session as Session
@@ -98,6 +98,11 @@ class CascadeEngine:
     escalation stands). Returned dicts always carry ``escalated: bool`` and
     ``upstream: bool`` alongside the native
     :meth:`Response.to_dict() <spiderlily.Response.to_dict>` fields.
+
+    Tool calls: a local rule with ``tool_call`` returns ``tool_call`` in the
+    result dict. Register a local Python callable with :meth:`register_tool`
+    to execute it in-process; the return value is exposed as ``tool_result``.
+    Unregistered tool calls are returned untouched for the caller to handle.
     """
 
     def __init__(
@@ -113,6 +118,32 @@ class CascadeEngine:
         self.upstream_key = upstream_key
         self.model = model
         self.timeout = timeout
+        self._tools: dict[str, Callable[..., Any]] = {}
+
+    def register_tool(self, name: str, fn: Callable[..., Any]) -> None:
+        """Register a local Python callable for deterministic tool calls.
+
+        When a winning local rule emits ``tool_call`` with this ``name``,
+        :meth:`respond` invokes ``fn(**arguments)`` in-process and exposes
+        the return value as ``tool_result`` on the returned dict. Unregistered
+        tool calls are returned untouched.
+        """
+        if not isinstance(name, str) or not name:
+            raise ValueError("tool name must be a non-empty string")
+        if not callable(fn):
+            raise TypeError("tool must be callable")
+        self._tools[name] = fn
+
+    def _apply_tool(self, res: Any, out: dict[str, Any]) -> dict[str, Any]:
+        """Execute a registered tool when a local result carries tool_call."""
+        tc = getattr(res, "tool_call", None)
+        if tc is not None:
+            out.setdefault("tool_call", tc)
+            fn = self._tools.get(tc.get("name"))
+            if fn is not None:
+                args = dict(tc.get("arguments") or {})
+                out["tool_result"] = fn(**args)
+        return out
 
     def respond(
         self,
@@ -123,7 +154,8 @@ class CascadeEngine:
         """Respond to one turn, escalating upstream when configured."""
         res = self.engine.respond(text, session, threshold)
         if not res.escalate or self.upstream_url is None:
-            return {**res.to_dict(), "escalated": res.escalate, "upstream": False}
+            out = {**res.to_dict(), "escalated": res.escalate, "upstream": False}
+            return self._apply_tool(res, out)
         reply, upstream_us = _post_chat_completions(
             self.upstream_url,
             text,
@@ -264,7 +296,7 @@ class LearningCascade(CascadeEngine):
         # No upstream, or learning disabled -> plain CascadeEngine behavior.
         if not res.escalate or self.upstream_url is None:
             out = {**res.to_dict(), "escalated": res.escalate, "upstream": False, "learned": False}
-            return out
+            return self._apply_tool(res, out)
         if not self.learn:
             # Forward to the LLM but do not store the answer as a rule.
             try:

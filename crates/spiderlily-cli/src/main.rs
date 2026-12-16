@@ -797,6 +797,7 @@ mod tests {
             rule_id: rule.map(str::to_string),
             escalate,
             latency_us: 1,
+            tool_call: None,
         }
     }
 

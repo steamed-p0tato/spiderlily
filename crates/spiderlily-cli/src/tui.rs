@@ -1147,17 +1147,17 @@ mod tests {
     #[test]
     fn pills_match_spec_text() {
         let joined = |line: Line<'_>| line.spans.iter().map(|s| s.content.as_ref().to_string()).collect::<String>();
-        let esc = Response { reply: None, confidence: 0.0, rule_id: None, escalate: true, latency_us: 18 };
+        let esc = Response { reply: None, confidence: 0.0, rule_id: None, escalate: true, latency_us: 18, tool_call: None };
         assert_eq!(joined(pill_line(&esc, None)), "  ○ escalated · 18µs · below threshold");
-        let matched = Response { reply: Some("hi".into()), confidence: 0.94, rule_id: Some("greeting.hello".into()), escalate: false, latency_us: 2 };
+        let matched = Response { reply: Some("hi".into()), confidence: 0.94, rule_id: Some("greeting.hello".into()), escalate: false, latency_us: 2, tool_call: None };
         assert_eq!(joined(pill_line(&matched, Some(300))), "  ● greeting.hello · 2µs · conf 0.94");
-        let safety = Response { reply: Some("stop".into()), confidence: 1.0, rule_id: Some("safety.fraud".into()), escalate: false, latency_us: 3 };
+        let safety = Response { reply: Some("stop".into()), confidence: 1.0, rule_id: Some("safety.fraud".into()), escalate: false, latency_us: 3, tool_call: None };
         assert_eq!(joined(pill_line(&safety, Some(9600))), "  ▲ SAFETY safety.fraud · 3µs");
     }
 
     #[test]
     fn pills_keep_colored_icon_dim_rest() {
-        let matched = Response { reply: Some("hi".into()), confidence: 0.94, rule_id: Some("greeting.hello".into()), escalate: false, latency_us: 2 };
+        let matched = Response { reply: Some("hi".into()), confidence: 0.94, rule_id: Some("greeting.hello".into()), escalate: false, latency_us: 2, tool_call: None };
         let line = pill_line(&matched, Some(300));
         assert_eq!(line.spans.len(), 3);
         assert_eq!(line.spans[0].content.as_ref(), "  ● ");
@@ -1166,12 +1166,12 @@ mod tests {
         assert_eq!(line.spans[1].style.fg, Some(TEAL));
         assert_eq!(line.spans[2].style.fg, Some(CHROME));
 
-        let safety = Response { reply: Some("stop".into()), confidence: 1.0, rule_id: Some("safety.fraud".into()), escalate: false, latency_us: 3 };
+        let safety = Response { reply: Some("stop".into()), confidence: 1.0, rule_id: Some("safety.fraud".into()), escalate: false, latency_us: 3, tool_call: None };
         let line = pill_line(&safety, Some(9600));
         assert_eq!(line.spans[0].content.as_ref(), "  ▲ ");
         assert_eq!(line.spans[0].style.fg, Some(CRIMSON));
 
-        let esc = Response { reply: None, confidence: 0.0, rule_id: None, escalate: true, latency_us: 18 };
+        let esc = Response { reply: None, confidence: 0.0, rule_id: None, escalate: true, latency_us: 18, tool_call: None };
         let line = pill_line(&esc, None);
         assert_eq!(line.spans[0].content.as_ref(), "  ○ ");
         assert_eq!(line.spans[0].style.fg, Some(AMBER));

@@ -14,7 +14,7 @@
 //! 4. Only the winning rule's `memory_writes` are applied, then the chosen
 //!    response template is interpolated with `{slot}` placeholders.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::path::Path;
 use std::time::Instant;
@@ -25,7 +25,7 @@ use aho_corasick::{AhoCorasick, MatchKind};
 use regex::{Regex, RegexSet};
 
 use crate::normalizer::{normalize_term, normalize_with_index, TypoIndex};
-use crate::{MemoryWrite, Rule, RulePack, SlotExtractor, Triggers};
+use crate::{MemoryWrite, Rule, RulePack, SlotExtractor, ToolCallSpec, Triggers};
 
 /// Default abstention threshold: below this confidence, escalate.
 pub const DEFAULT_THRESHOLD: f32 = 0.35;
@@ -57,6 +57,8 @@ pub enum EngineError {
     /// A slot-extractor regex failed to compile or references a capture
     /// group the pattern does not have.
     InvalidSlotExtractor { rule_id: String, pattern: String, message: String },
+    /// A rule's `tool_call` specification is invalid (e.g. empty name).
+    InvalidToolCall(String),
     /// A `.lily` binary pack could not be encoded.
     Encode(String),
     /// A `.lily` binary pack failed validation (bad magic, version, checksum, or payload).
@@ -82,6 +84,9 @@ impl fmt::Display for EngineError {
             }
             EngineError::InvalidSlotExtractor { rule_id, pattern, message } => {
                 write!(f, "rule {rule_id}: invalid slot extractor {pattern:?}: {message}")
+            }
+            EngineError::InvalidToolCall(id) => {
+                write!(f, "rule {id} has an invalid tool_call (name must not be empty)")
             }
             EngineError::Encode(m) => write!(f, "cannot encode .lily pack: {m}"),
             EngineError::Decode(m) => write!(f, "invalid .lily pack: {m}"),
@@ -128,6 +133,17 @@ impl SessionMemory {
     }
 }
 
+/// A deterministic, structured tool call emitted by a winning rule.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ToolCall {
+    /// Deterministic id derived from rule, turn, input and arguments.
+    pub id: String,
+    /// Tool/function name from the rule's `tool_call.name`.
+    pub name: String,
+    /// Interpolated arguments (templates resolved from merged slots).
+    pub arguments: BTreeMap<String, String>,
+}
+
 /// The outcome of one turn.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Response {
@@ -141,6 +157,9 @@ pub struct Response {
     pub escalate: bool,
     /// Wall-clock cost of the turn, in microseconds.
     pub latency_us: u128,
+    /// Deterministic tool call emitted when the winning rule has `tool_call`
+    /// and all its `required_slots` are present; otherwise `None`.
+    pub tool_call: Option<ToolCall>,
 }
 
 #[derive(Clone)]
@@ -243,8 +262,8 @@ const LILY_MAGIC: &[u8; 4] = b"LILY";
 pub fn is_lily_bytes(bytes: &[u8]) -> bool {
     bytes.len() >= 4 + 2 + 4 + 4 && &bytes[..LILY_MAGIC.len()] == LILY_MAGIC
 }
-/// Current `.lily` container format version.
-const LILY_FORMAT_VERSION: u16 = 1;
+/// Current `.lily` container format version (v2 adds `ToolCallSpec`).
+const LILY_FORMAT_VERSION: u16 = 2;
 /// Header size: magic(4) + version u16le(2) + payload len u32le(4) + FNV-1a u32le(4).
 const LILY_HEADER_LEN: usize = 4 + 2 + 4 + 4;
 
@@ -277,6 +296,16 @@ struct StoredRule {
     slot_extractors: Vec<SlotExtractor>,
     responses: Vec<String>,
     confidence_weight: f32,
+    tool_call: Option<StoredToolCall>,
+}
+
+/// Bincode-friendly mirror of [`ToolCallSpec`] (see [`StoredRule`]).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct StoredToolCall {
+    name: String,
+    arguments: BTreeMap<String, String>,
+    required_slots: Vec<String>,
+    missing_slot_reply: Option<String>,
 }
 
 /// Bincode-friendly mirror of [`RequiredContext`] (see [`StoredRule`]).
@@ -303,6 +332,12 @@ impl StoredRule {
             slot_extractors: rule.slot_extractors.clone(),
             responses: rule.responses.clone(),
             confidence_weight: rule.confidence_weight,
+            tool_call: rule.tool_call.as_ref().map(|t| StoredToolCall {
+                name: t.name.clone(),
+                arguments: t.arguments.clone(),
+                required_slots: t.required_slots.clone(),
+                missing_slot_reply: t.missing_slot_reply.clone(),
+            }),
         }
     }
 
@@ -323,6 +358,12 @@ impl StoredRule {
             responses: self.responses,
             confidence_weight: self.confidence_weight,
             memory_writes,
+            tool_call: self.tool_call.map(|t| ToolCallSpec {
+                name: t.name,
+                arguments: t.arguments,
+                required_slots: t.required_slots,
+                missing_slot_reply: t.missing_slot_reply,
+            }),
         }
     }
 }
@@ -377,8 +418,15 @@ impl Engine {
             if !seen.insert(rule.id.as_str()) {
                 return Err(EngineError::DuplicateRuleId(rule.id.clone()));
             }
-            if rule.responses.is_empty() {
+            // Ordinary rules still need at least one response. Rules that
+            // emit a tool call may leave `responses` empty (no text reply).
+            if rule.responses.is_empty() && rule.tool_call.is_none() {
                 return Err(EngineError::EmptyResponses(rule.id.clone()));
+            }
+            if let Some(tc) = &rule.tool_call {
+                if tc.name.trim().is_empty() {
+                    return Err(EngineError::InvalidToolCall(rule.id.clone()));
+                }
             }
             let w = rule.confidence_weight;
             if !w.is_finite() || w <= 0.0 || w > 10.0 {
@@ -737,7 +785,9 @@ impl Engine {
         }
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
         if version != LILY_FORMAT_VERSION {
-            return Err(bad(format!("unsupported .lily format version {version}")));
+            return Err(bad(format!(
+                "unsupported .lily version, please recompile the pack (file version {version}, expected {LILY_FORMAT_VERSION})"
+            )));
         }
         let len = u32::from_le_bytes([bytes[6], bytes[7], bytes[8], bytes[9]]) as usize;
         let expected = u32::from_le_bytes([bytes[10], bytes[11], bytes[12], bytes[13]]);
@@ -1172,6 +1222,7 @@ impl Engine {
             rule_id: None,
             escalate: true,
             latency_us: started.elapsed().as_micros(),
+            tool_call: None,
         }
     }
 
@@ -1191,23 +1242,98 @@ impl Engine {
         let mut merged = session.slots.clone();
         merged.extend(cand.extracted.iter().map(|(k, v)| (k.clone(), v.clone())));
         apply_memory_writes(&rule.memory_writes, session, &mut merged);
-        let reply = self.render(cand.idx, &merged, turn_index);
+
+        // Tool-call emission happens only after the rule has won (scoring,
+        // safety band, threshold) — matching/scoring above is untouched.
+        let mut tool_call: Option<ToolCall> = None;
+        let reply: Option<String>;
+        if let Some(spec) = &rule.tool_call {
+            let missing = spec
+                .required_slots
+                .iter()
+                .any(|slot| merged.get(slot).map_or(true, |v| v.is_empty()));
+            if missing {
+                // Do not emit the tool call: ask for the missing slot instead
+                // and keep the turn a normal non-escalating hit so the user
+                // can supply it next turn.
+                let text = spec
+                    .missing_slot_reply
+                    .as_deref()
+                    .filter(|s| !s.is_empty())
+                    .map(|tpl| interpolate(tpl, &merged))
+                    .unwrap_or_else(|| self.render(cand.idx, &merged, turn_index));
+                reply = Some(text);
+            } else {
+                let arguments = spec
+                    .arguments
+                    .iter()
+                    .map(|(k, tpl)| (k.clone(), interpolate(tpl, &merged)))
+                    .collect::<BTreeMap<_, _>>();
+                let id = tool_call_id(&rule.id, turn_index, input, &arguments);
+                tool_call = Some(ToolCall {
+                    id,
+                    name: spec.name.clone(),
+                    arguments,
+                });
+                // A tool rule may omit `responses` (reply: None); when it
+                // explicitly provides non-empty text, include it as content.
+                let rendered = if rule.responses.is_empty() {
+                    String::new()
+                } else {
+                    self.render(cand.idx, &merged, turn_index)
+                };
+                reply = if rendered.is_empty() { None } else { Some(rendered) };
+            }
+        } else {
+            reply = Some(self.render(cand.idx, &merged, turn_index));
+        }
+
         session.previous_domain = Some(rule.domain.clone());
-        session.last_bot_reply = Some(reply.clone());
+        session.last_bot_reply = reply.clone();
         session.turns.push(Turn {
             user: input.to_string(),
-            bot: Some(reply.clone()),
+            bot: reply.clone(),
             rule_id: Some(rule.id.clone()),
             escalate: false,
         });
         Response {
-            reply: Some(reply),
+            reply,
             confidence,
             rule_id: Some(rule.id.clone()),
             escalate: false,
             latency_us: started.elapsed().as_micros(),
+            tool_call,
         }
     }
+}
+
+/// Deterministic tool-call id: FNV-1a 64 over rule id, turn, input, and
+/// resolved arguments, formatted as `call_sl_<16 hex>`.
+fn tool_call_id(
+    rule_id: &str,
+    turn_index: usize,
+    input: &str,
+    arguments: &BTreeMap<String, String>,
+) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut feed = |bytes: &[u8]| {
+        for &b in bytes {
+            hash ^= b as u64;
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    };
+    feed(rule_id.as_bytes());
+    feed(b"\0");
+    feed(&(turn_index as u64).to_le_bytes());
+    feed(b"\0");
+    feed(input.as_bytes());
+    for (k, v) in arguments {
+        feed(b"\0");
+        feed(k.as_bytes());
+        feed(b"=");
+        feed(v.as_bytes());
+    }
+    format!("call_sl_{hash:016x}")
 }
 
 /// Priority band score in `[0, 1]` for priorities below the safety band.
@@ -2009,5 +2135,98 @@ mod tests {
         assert_eq!(from_json.rule_count(), 1);
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    const TOOL_CALL_PACK: &str = r#"{"rules":[
+        {"id":"orders.tool","domain":"orders","priority":3000,
+         "triggers":{"phrases":["track my order"],"regex":["\\bord\\s*[0-9]{5}\\b"]},
+         "slot_extractors":[{"slot":"order_id","pattern":"(?:ord\\s+)?([0-9]{5})","group":1}],
+         "responses":[],
+         "tool_call":{"name":"get_order_status",
+                      "arguments":{"order_id":"{order_id}","channel":"web"},
+                      "required_slots":["order_id"],
+                      "missing_slot_reply":"Which order id?"}}
+    ]}"#;
+
+    fn tool_response_sig(r: &Response) -> (Option<String>, f32, Option<String>, bool, Option<ToolCall>) {
+        (r.rule_id.clone(), r.confidence, r.reply.clone(), r.escalate, r.tool_call.clone())
+    }
+
+    #[test]
+    fn tool_call_requires_slots_then_emits_interpolated_arguments() {
+        let e = engine(TOOL_CALL_PACK);
+        let mut s = SessionMemory::new();
+
+        // Turn 1: no order id captured -> missing_slot_reply, no tool call.
+        let first = e.respond(&mut s, "track my order");
+        assert_eq!(first.rule_id.as_deref(), Some("orders.tool"));
+        assert!(!first.escalate);
+        assert!(first.tool_call.is_none(), "missing slot must not emit tool_call");
+        assert_eq!(first.reply.as_deref(), Some("Which order id?"));
+
+        // Turn 2: slot extracted -> emit the tool call, no reply (responses empty).
+        let second = e.respond(&mut s, "ORD-12345");
+        assert_eq!(second.rule_id.as_deref(), Some("orders.tool"));
+        assert!(!second.escalate);
+        assert_eq!(second.reply, None);
+        let tc = second.tool_call.expect("tool call emitted");
+        assert!(tc.id.starts_with("call_sl_"), "id was {}", tc.id);
+        assert_eq!(tc.name, "get_order_status");
+        assert_eq!(tc.arguments.get("order_id").map(String::as_str), Some("12345"));
+        assert_eq!(tc.arguments.get("channel").map(String::as_str), Some("web"));
+
+        // Deterministic: replaying the same turns yields the same call id.
+        let mut s2 = SessionMemory::new();
+        let _ = e.respond(&mut s2, "track my order");
+        let again = e.respond(&mut s2, "ORD-12345");
+        assert_eq!(again.tool_call.expect("tool call").id, tc.id);
+    }
+
+    #[test]
+    fn tool_call_explicit_reply_and_missing_fallback() {
+        let json = r#"{"rules":[
+            {"id":"orders.tool","domain":"orders","priority":3000,
+             "triggers":{"phrases":["track my order"],"regex":["\\bord\\s*[0-9]{5}\\b"]},
+             "slot_extractors":[{"slot":"order_id","pattern":"(?:ord\\s+)?([0-9]{5})","group":1}],
+             "responses":["Looking up order {order_id}."],
+             "tool_call":{"name":"get_order_status",
+                          "arguments":{"order_id":"{order_id}"},
+                          "required_slots":["order_id"]}}
+        ]}"#;
+        let e = engine(json);
+        let mut s = SessionMemory::new();
+        // No missing_slot_reply configured -> fall back to the normal response.
+        let first = e.respond(&mut s, "track my order");
+        assert!(first.tool_call.is_none());
+        assert!(first.reply.as_deref().is_some_and(|r| r.starts_with("Looking up order")));
+        // Explicit reply accompanies the emitted tool call.
+        let second = e.respond(&mut s, "ORD-12345");
+        assert_eq!(second.reply.as_deref(), Some("Looking up order 12345."));
+        assert_eq!(second.tool_call.as_ref().map(|t| t.name.as_str()), Some("get_order_status"));
+    }
+
+    #[test]
+    fn lily_roundtrips_tool_call_and_rejects_v1_with_recompile_hint() {
+        let e = engine(TOOL_CALL_PACK);
+        let bytes = e.to_lily_bytes().expect("encode");
+        let loaded = Engine::from_lily_bytes(&bytes).expect("decode");
+        let mut s1 = SessionMemory::new();
+        let mut s2 = SessionMemory::new();
+        for input in ["track my order", "ORD-12345"] {
+            let a = e.respond(&mut s1, input);
+            let b = loaded.respond(&mut s2, input);
+            assert_eq!(tool_response_sig(&a), tool_response_sig(&b), "input: {input:?}");
+        }
+        // A v1 file is rejected with a clear recompile message.
+        let mut old = bytes.clone();
+        old[4] = 1;
+        old[5] = 0;
+        match lily_err(&old) {
+            EngineError::Decode(m) => {
+                assert!(m.contains("unsupported .lily version, please recompile"), "{m}");
+                assert!(m.contains("file version 1"), "{m}");
+            }
+            other => panic!("expected decode error, got {other:?}"),
+        }
     }
 }

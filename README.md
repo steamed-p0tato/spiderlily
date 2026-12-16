@@ -116,12 +116,15 @@ per-rule `RegexSet`s, and slot extractors into compiled `Regex`es.
 ### Compiled `.lily` packs
 
 `lily compile <pack.json>` writes a `LILY` binary: `LILY` magic + `u16`
-version (`1`) + `u32` payload length + `u32` FNV-1a checksum (14-byte
+version (`2`) + `u32` payload length + `u32` FNV-1a checksum (14-byte
 header), then a bincode payload. Compilation pre-indexes triggers so cold
 loads are ~2.5× faster (10 MB vs 5.8 MB for the 4880-rule bench pack —
 indexes included). Replies are bit-identical to the JSON pack (excluding
 `latency_us`). Loaders sniff the full 14-byte header (`is_lily_bytes`), so
 `.json` and `.lily` paths are interchangeable anywhere a pack is accepted.
+Version 2 adds `ToolCallSpec`; older version 1 `.lily` files are rejected
+with an "unsupported .lily version … please recompile" error — recompile
+them from JSON.
 
 ### Engine semantics
 
@@ -143,6 +146,58 @@ indexes included). Replies are bit-identical to the JSON pack (excluding
 - **Topics / no_repeat:** own-topic matches outweigh carried-topic matches;
   `no_repeat: true` pools a candidate out while a fresh alternative exists
   if it would repeat the last bot reply verbatim.
+
+### Deterministic tool calling
+
+A rule may attach an optional `tool_call`; tool-call emission happens only
+*after* the rule wins scoring (or the safety band), so matching and scoring
+are unchanged.
+
+```json
+{
+  "id": "orders.tool",
+  "domain": "orders",
+  "priority": 3000,
+  "triggers": { "phrases": ["track my order"], "regex": ["\\bord\\s*[0-9]{5}\\b"] },
+  "slot_extractors": [
+    { "slot": "order_id", "pattern": "(?:ord\\s+)?([0-9]{5})", "group": 1 }
+  ],
+  "responses": [],
+  "tool_call": {
+    "name": "get_order_status",
+    "arguments": { "order_id": "{order_id}" },
+    "required_slots": ["order_id"],
+    "missing_slot_reply": "Which order id?"
+  }
+}
+```
+
+- **Missing required slot:** no `tool_call` is emitted; the engine returns
+  `missing_slot_reply` (falling back to normal `responses`) with
+  `escalate: false`, so the user can supply the slot next turn.
+- **All required slots present:** every `{slot}` in `arguments` is
+  interpolated from merged slots (session + this turn's extracts + memory
+  writes), and `Response.tool_call = Some(ToolCall { id, name, arguments })`
+  is emitted with `escalate: false`. `id` is deterministic
+  (`call_sl_<hex>`). `reply` is `None` unless the rule provides a non-empty
+  response.
+- **Server (`spiderlily-server`):** `POST /v1/chat/completions` returns a
+  standard OpenAI `chat.completion` with `finish_reason: "tool_calls"` and
+  `message.tool_calls` (`id`, `type: "function"`, `function.name`,
+  JSON-string `function.arguments`) plus `X-Spiderlily-Hit`,
+  `X-Spiderlily-Rule`, `X-Spiderlily-Tool`, `X-Spiderlily-Latency-Us`
+  headers. A request whose last message has `role: "tool"` is treated as a
+  tool-result continuation and forwarded directly to the configured
+  upstream LLM (or returns a clean `spiderlily.escalation` payload) without
+  pattern-matching tool output. `POST /v1/respond` includes `tool_call`
+  when present (omitted when `None`).
+- **Python SDK:** `Response.tool_call` returns
+  `{"id", "name", "arguments"}` or `None` (also included in `to_dict()`
+  when present). `CascadeEngine.register_tool(name, fn)` registers a local
+  callable; on a local tool call, `respond()` executes
+  `fn(**arguments)` in-process and exposes the return value as
+  `tool_result` on the result dict. Unregistered tool calls are returned
+  untouched for the caller to handle.
 
 ## Rich TUI
 
@@ -320,7 +375,7 @@ print(res.reply, res.confidence, res.rule_id, res.latency_us)
   `rule_count` (property), `rules_summary()`, `rule_priority(rule_id)`,
   `threshold` (property), `set_threshold(value)`.
 - `Response`: `reply`, `confidence`, `rule_id`, `escalate`, `latency_us`,
-  `domain`, `is_safety`, `to_dict()`.
+  `domain`, `is_safety`, `tool_call`, `to_dict()`.
 - `Session`: `slots` (dict), `reset()`, `len(session)`.
 - `Engine.respond` releases the GIL during matching, so multi-threaded
   Python apps scale across cores.
@@ -432,7 +487,7 @@ this is strictly an offline build/update loop.
 ## Build / test
 
 ```sh
-cargo test --workspace     # 126 tests: core + CLI/TUI/cloud + server integration
+cargo test --workspace     # 132 tests: core + CLI/TUI/cloud + server integration
 cargo clippy --workspace --all-targets
 ```
 
@@ -440,7 +495,7 @@ cargo clippy --workspace --all-targets
 
 ```sh
 .venv/bin/python -m pytest crates/spiderlily-py/tests -q
-#   30 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 7 TUI
+#   35 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 7 TUI, 5 tools
 
 cd crates/spiderlily-py
 python bench_qps.py                # venv active; in-process QPS benchmark on the compiled pack

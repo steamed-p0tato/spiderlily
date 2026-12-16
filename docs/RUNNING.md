@@ -48,7 +48,7 @@ cargo run -p spiderlily-cli -- tui            # alt-screen TUI (secondary)
 ## Test gates (what CI runs)
 
 ```bash
-cargo test --workspace                                  # 126 rust tests
+cargo test --workspace                                  # 132 rust tests
 cargo clippy --workspace --all-targets -- -D warnings   # clippy clean
 .venv/bin/python -m pytest crates/spiderlily-py/tests -q # python suite (incl. TUI)
 ```

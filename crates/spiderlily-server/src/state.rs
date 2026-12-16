@@ -417,6 +417,7 @@ impl AppState {
                 responses: vec!["Hello! Deploy a rule pack to customize me.".to_string()],
                 confidence_weight: 1.0,
                 memory_writes: vec![],
+                tool_call: None,
             }],
         };
         let engine =

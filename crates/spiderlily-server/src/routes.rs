@@ -11,7 +11,7 @@ use axum::{
     routing::{get, post, put},
 };
 use serde::{Deserialize, Serialize};
-use spiderlily_core::{RulePack, SAFETY_PRIORITY_MIN};
+use spiderlily_core::{RulePack, ToolCall, SAFETY_PRIORITY_MIN};
 
 use crate::state::{AppState, Tenant, unix_now};
 
@@ -92,6 +92,8 @@ struct RespondBody {
     rule_id: Option<String>,
     escalate: bool,
     latency_us: u128,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tool_call: Option<ToolCall>,
 }
 
 async fn respond(
@@ -164,6 +166,7 @@ async fn respond_with(
             rule_id: resp.rule_id,
             escalate: resp.escalate,
             latency_us: resp.latency_us,
+            tool_call: resp.tool_call,
         }),
     )
         .into_response()
@@ -172,6 +175,14 @@ async fn respond_with(
 // ---------------------------------------------------------------------------
 // POST /v1/chat/completions (OpenAI-compatible)
 // ---------------------------------------------------------------------------
+
+fn last_message_role(body: &serde_json::Value) -> Option<&str> {
+    body.get("messages")?
+        .as_array()?
+        .last()?
+        .get("role")?
+        .as_str()
+}
 
 fn last_user_message(body: &serde_json::Value) -> Option<String> {
     let messages = body.get("messages")?.as_array()?;
@@ -242,7 +253,102 @@ fn openai_hit(model: &str, reply: &str, prompt: &str, rule_id: &str, latency_us:
         .into_response()
 }
 
+fn openai_tool_call(
+    model: &str,
+    tool_call: &ToolCall,
+    prompt: &str,
+    rule_id: &str,
+    latency_us: u128,
+) -> Response {
+    let arguments =
+        serde_json::to_string(&tool_call.arguments).unwrap_or_else(|_| "{}".to_string());
+    let prompt_tokens = estimate_tokens(prompt);
+    let completion_tokens = estimate_tokens(&tool_call.name) + estimate_tokens(&arguments);
+    let body = serde_json::json!({
+        "id": new_completion_id(),
+        "object": "chat.completion",
+        "created": unix_now(),
+        "model": model,
+        "choices": [{
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": serde_json::Value::Null,
+                "tool_calls": [{
+                    "id": tool_call.id,
+                    "type": "function",
+                    "function": {
+                        "name": tool_call.name,
+                        "arguments": arguments,
+                    },
+                }],
+            },
+            "finish_reason": "tool_calls",
+        }],
+        "usage": {
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": prompt_tokens + completion_tokens,
+        },
+    });
+    (
+        StatusCode::OK,
+        [
+            ("X-Spiderlily-Hit", "true".to_string()),
+            ("X-Spiderlily-Rule", rule_id.to_string()),
+            ("X-Spiderlily-Tool", tool_call.name.clone()),
+            ("X-Spiderlily-Latency-Us", latency_us.to_string()),
+        ],
+        Json(body),
+    )
+        .into_response()
+}
+
+fn chat_upstream_url(headers: &HeaderMap, tenant: &Tenant, domain: Option<&str>) -> Option<String> {
+    header(headers, "x-upstream-url")
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
+        .map(str::to_string)
+        .or_else(|| tenant.resolve_route(domain))
+}
+
+async fn forward_to_upstream(
+    state: &AppState,
+    mut url: String,
+    upstream_key: Option<String>,
+    body_bytes: Vec<u8>,
+) -> Response {
+    url = url.trim_end_matches('/').to_string();
+    let mut fwd = state
+        .http_client()
+        .post(format!("{url}/v1/chat/completions"))
+        .body(body_bytes);
+    if let Some(key) = upstream_key {
+        if !key.trim().is_empty() {
+            fwd = fwd.bearer_auth(key.trim());
+        }
+    }
+    match fwd.send().await {
+        Ok(up) => {
+            let status = StatusCode::from_u16(up.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+            let bytes = up.bytes().await.unwrap_or_default();
+            (
+                status,
+                [
+                    ("X-Spiderlily-Hit", "false".to_string()),
+                    ("Content-Type", "application/json".to_string()),
+                ],
+                bytes.to_vec(),
+            )
+                .into_response()
+        }
+        Err(e) => json_error(StatusCode::BAD_GATEWAY, format!("upstream request failed: {e}")),
+    }
+}
+
 async fn chat_completions(State(state): State<Arc<AppState>>, headers: HeaderMap, req: Request) -> Response {
+    use std::sync::atomic::Ordering;
+
     let tenant = match authed(&state, &headers) {
         Ok(t) => t,
         Err(e) => return e,
@@ -255,6 +361,33 @@ async fn chat_completions(State(state): State<Arc<AppState>>, headers: HeaderMap
         Ok(v) => v,
         Err(e) => return json_error(StatusCode::BAD_REQUEST, format!("invalid JSON body: {e}")),
     };
+    let upstream_key = header(&headers, "x-upstream-key").map(str::to_string);
+
+    // Tool-result continuation: the client is returning the output of a tool
+    // we asked for. Never pattern-match raw tool output as user text — send
+    // the whole conversation straight to the upstream LLM (or return a clean
+    // escalation payload when no upstream is configured).
+    if last_message_role(&body) == Some("tool") {
+        tenant.escalations.fetch_add(1, Ordering::Relaxed);
+        return match chat_upstream_url(&headers, &tenant, None) {
+            Some(url) if !url.trim().is_empty() => {
+                forward_to_upstream(&state, url, upstream_key, body_bytes.to_vec()).await
+            }
+            _ => (
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "object": "spiderlily.escalation",
+                    "escalated": true,
+                    "rule_id": null,
+                    "confidence": 0.0,
+                    "tool_continuation": true,
+                    "message": "Tool result continuation requires an upstream LLM; no upstream is configured for this tenant.",
+                })),
+            )
+                .into_response(),
+        };
+    }
+
     let input = match last_user_message(&body) {
         Some(text) if !text.trim().is_empty() => text,
         _ => {
@@ -286,7 +419,6 @@ async fn chat_completions(State(state): State<Arc<AppState>>, headers: HeaderMap
         tenant.checkin(&id, session);
     }
 
-    use std::sync::atomic::Ordering;
     if !resp.escalate {
         tenant.hits.fetch_add(1, Ordering::Relaxed);
         let safety = resp
@@ -298,6 +430,9 @@ async fn chat_completions(State(state): State<Arc<AppState>>, headers: HeaderMap
             tenant.safety_overrides.fetch_add(1, Ordering::Relaxed);
         }
         let rule = resp.rule_id.as_deref().unwrap_or("-");
+        if let Some(tc) = &resp.tool_call {
+            return openai_tool_call(model, tc, &input, rule, resp.latency_us);
+        }
         let reply = resp.reply.as_deref().unwrap_or("");
         return openai_hit(model, reply, &input, rule, resp.latency_us);
     }
@@ -313,38 +448,9 @@ async fn chat_completions(State(state): State<Arc<AppState>>, headers: HeaderMap
     //   5. clean escalation payload (no upstream configured).
     // The domain probe above only runs when the tenant configured domain
     // routes, so tenants without them pay nothing extra.
-    let upstream_url = header(&headers, "x-upstream-url")
-        .map(str::trim)
-        .filter(|u| !u.is_empty())
-        .map(str::to_string)
-        .or_else(|| tenant.resolve_route(domain.as_deref()));
-    let upstream_key = header(&headers, "x-upstream-key").map(str::to_string);
-
-    match upstream_url {
-        Some(mut url) if !url.trim().is_empty() => {
-            url = url.trim_end_matches('/').to_string();
-            let mut fwd = state.http_client().post(format!("{url}/v1/chat/completions")).body(body_bytes.to_vec());
-            if let Some(key) = upstream_key {
-                if !key.trim().is_empty() {
-                    fwd = fwd.bearer_auth(key.trim());
-                }
-            }
-            match fwd.send().await {
-                Ok(up) => {
-                    let status = StatusCode::from_u16(up.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-                    let bytes = up.bytes().await.unwrap_or_default();
-                    (
-                        status,
-                        [
-                            ("X-Spiderlily-Hit", "false".to_string()),
-                            ("Content-Type", "application/json".to_string()),
-                        ],
-                        bytes.to_vec(),
-                    )
-                        .into_response()
-                }
-                Err(e) => json_error(StatusCode::BAD_GATEWAY, format!("upstream request failed: {e}")),
-            }
+    match chat_upstream_url(&headers, &tenant, domain.as_deref()) {
+        Some(url) if !url.trim().is_empty() => {
+            forward_to_upstream(&state, url, upstream_key, body_bytes.to_vec()).await
         }
         _ => (
             StatusCode::OK,

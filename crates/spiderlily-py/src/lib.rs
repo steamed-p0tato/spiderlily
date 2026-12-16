@@ -7,6 +7,7 @@
 //! overrides clone the engine first (exactly like the server's per-request
 //! override), leaving the stored engine untouched.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -62,6 +63,26 @@ impl Session {
     }
 }
 
+/// Python-facing tool call value (`{"id", "name", "arguments"}`).
+#[derive(Clone)]
+struct ToolCallValue {
+    id: String,
+    name: String,
+    arguments: BTreeMap<String, String>,
+}
+
+fn tool_call_dict<'py>(py: Python<'py>, tc: &ToolCallValue) -> PyResult<Bound<'py, PyDict>> {
+    let dict = PyDict::new(py);
+    dict.set_item("id", &tc.id)?;
+    dict.set_item("name", &tc.name)?;
+    let args = PyDict::new(py);
+    for (k, v) in &tc.arguments {
+        args.set_item(k, v)?;
+    }
+    dict.set_item("arguments", args)?;
+    Ok(dict)
+}
+
 /// The outcome of one turn (read-only snapshot; sessions mutate separately).
 #[pyclass]
 pub struct Response {
@@ -79,11 +100,23 @@ pub struct Response {
     domain: Option<String>,
     #[pyo3(get)]
     is_safety: bool,
+    tool_call: Option<ToolCallValue>,
 }
 
 #[pymethods]
 impl Response {
-    /// Plain-dict snapshot (JSON-serializable).
+    /// Deterministic tool call emitted by a winning rule:
+    /// ``{"id": ..., "name": ..., "arguments": {...}}`` or ``None``.
+    #[getter]
+    fn tool_call<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyDict>>> {
+        match &self.tool_call {
+            Some(tc) => Ok(Some(tool_call_dict(py, tc)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Plain-dict snapshot (JSON-serializable). ``tool_call`` is included
+    /// when present and omitted when ``None`` (backward compatible).
     fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         let dict = PyDict::new(py);
         dict.set_item("reply", &self.reply)?;
@@ -93,6 +126,9 @@ impl Response {
         dict.set_item("latency_us", self.latency_us)?;
         dict.set_item("domain", &self.domain)?;
         dict.set_item("is_safety", self.is_safety)?;
+        if let Some(tc) = &self.tool_call {
+            dict.set_item("tool_call", tool_call_dict(py, tc)?)?;
+        }
         Ok(dict)
     }
 
@@ -115,6 +151,11 @@ fn to_response(engine: &CoreEngine, resp: spiderlily_core::Response) -> Response
         .as_deref()
         .and_then(|id| engine.rule_priority(id))
         .is_some_and(|p| p >= SAFETY_PRIORITY_MIN);
+    let tool_call = resp.tool_call.map(|tc| ToolCallValue {
+        id: tc.id,
+        name: tc.name,
+        arguments: tc.arguments,
+    });
     Response {
         reply: resp.reply,
         confidence: resp.confidence,
@@ -123,6 +164,7 @@ fn to_response(engine: &CoreEngine, resp: spiderlily_core::Response) -> Response
         latency_us: resp.latency_us,
         domain,
         is_safety,
+        tool_call,
     }
 }
 
