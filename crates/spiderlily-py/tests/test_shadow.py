@@ -84,3 +84,35 @@ def test_promote_gates_on_agreement(make_cascade):
     assert r["upstream"] is False                   # served locally at last
     assert r["reply"] == UPSTREAM_ANSWER
     assert c.learned_count == 1
+
+
+def test_shadow_load_pack_parks_tagged_tool_rules():
+    """A shadow-tagged tool_call rule is parked, not served, at load time."""
+    from spiderlily.cascade import LearningCascade
+    from spiderlily import Engine
+
+    pack = json.dumps({
+        "version": 1,
+        "rules": [
+            {"id": "base.ping", "domain": "base", "priority": 5,
+             "triggers": {"keywords": ["ping"]}, "responses": ["pong"]},
+            {"id": "orders.tool", "domain": "orders", "priority": 3000,
+             "triggers": {"phrases": ["track my order"]},
+             "slot_extractors": [{"slot": "order_id", "pattern": "([0-9]{5})", "group": 1}],
+             "responses": [],
+             "tool_call": {"name": "get_order_status",
+                           "arguments": {"order_id": "{order_id}"},
+                           "required_slots": ["order_id"],
+                           "shadow": True, "min_agree": 3}},
+        ],
+    })
+    c = LearningCascade(Engine.from_json(pack), shadow=True)
+    c.load_pack(pack)
+    r = c.engine.respond("track my order 12345")
+    assert r.rule_id != "orders.tool", "shadow tool rule must not be served"
+    assert "orders.tool" in [k for k in c._shadow], "rule parked in shadow table"
+
+    # Non-shadow cascade serves it normally.
+    c2 = LearningCascade(Engine.from_json(pack), shadow=False)
+    c2.load_pack(pack)
+    assert c2.engine.respond("track my order 12345").rule_id == "orders.tool"

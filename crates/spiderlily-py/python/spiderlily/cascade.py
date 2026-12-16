@@ -286,9 +286,15 @@ class LearningCascade(CascadeEngine):
         rule_id = self._free_rule_id(question)
         pack["rules"].append(self._make_rule(question, answer, rule_id))
         self._pack_json = json.dumps(pack)
-        self.engine = _Engine.from_json(self._pack_json)
         self._learned_rule_ids.append(rule_id)
         self.learned_count += 1
+        # A learned rule is only *served* once it is proven: in shadow mode
+        # it stays parked (this method is reached via promote(), which is
+        # the only path that moves a rule into the served engine), in eager
+        # mode it recompiles into the served engine immediately.
+        if not self.shadow:
+            self._pack_json_served = self._pack_json
+            self.engine = _Engine.from_json(self._pack_json_served)
 
     # -- shadow mode (the efficacy gate) ----------------------------------
     def _shadow_observe(self, question: str, reply: str) -> None:
@@ -315,12 +321,43 @@ class LearningCascade(CascadeEngine):
         number of rules promoted. This is the ONLY path from the shadow
         table into the served pack.
         """
+        from ._spiderlily import Engine as _Engine
         promoted = 0
-        proven = [k for k, v in self._shadow.items() if v["agree"] >= min_agree]
-        for k in proven:
-            v = self._shadow.pop(k)
-            if self.learned_count < self.max_learned:
+        for k, v in list(self._shadow.items()):
+            if v["agree"] < min_agree:
+                continue
+            if "rule" in v:
+                # Parked shadow-tagged tool rule from load_pack: move it
+                # into the served pack without a mint round-trip.
+                self._shadow.pop(k)
+                pack = json.loads(self._pack_json)
+                if v["rule"]["id"] not in {r["id"] for r in pack["rules"]}:
+                    pack["rules"].append(v["rule"])
+                self._pack_json = json.dumps(pack)
+                served = json.loads(self._pack_json_served or self._pack_json)
+                served["rules"] = [r for r in served.get("rules", [])
+                                   if r.get("id") != v["rule"]["id"]]
+                served["rules"].append(v["rule"])
+                self._pack_json_served = json.dumps(
+                    {"version": served.get("version", 1), "rules": served["rules"]})
+                self.engine = _Engine.from_json(self._pack_json_served)
+                self._learned_rule_ids.append(v["rule"]["id"])
+                self.learned_count += 1
+                promoted += 1
+            elif self.learned_count < self.max_learned:
+                # Live-observed rule: mint it, then promote it into the
+                # served engine (the shadow gate is passed at this point).
+                self._shadow.pop(k)
                 self._recompile_with(v["question"], v["answer"])
+                # _recompile_with leaves the rule out of the served engine
+                # in shadow mode; add it now that it is proven.
+                pack = json.loads(self._pack_json)
+                served = json.loads(self._pack_json_served or self._pack_json)
+                new_rule = pack["rules"][-1]
+                if new_rule["id"] not in {r["id"] for r in served.get("rules", [])}:
+                    served["rules"].append(new_rule)
+                self._pack_json_served = json.dumps(served)
+                self.engine = _Engine.from_json(self._pack_json_served)
                 promoted += 1
         return promoted
 
@@ -395,22 +432,61 @@ class LearningCascade(CascadeEngine):
 
     # -- lifecycle --------------------------------------------------------
     def load_pack(self, pack: Union[str, dict, "Engine"]) -> None:
-        """Seed the learnable pack. Accepts a JSON string, a dict, or Engine."""
+        """Seed the learnable pack. Accepts a JSON string, a dict, or Engine.
+
+        When shadow=True, rules carrying ``tool_call.shadow: true`` are parked
+        in the shadow table (never served by the live engine) until
+        ``promote(min_agree)`` proves them; the served engine is rebuilt
+        without those rules so a shadow tool rule cannot fire locally.
+        """
         from ._spiderlily import Engine as _Engine
 
         if isinstance(pack, dict):
-            self._pack_json = json.dumps(pack)
-            self.engine = _Engine.from_json(self._pack_json)
+            pack_text = json.dumps(pack)
         elif isinstance(pack, str):
-            self._pack_json = pack
-            self.engine = _Engine.from_json(pack)
+            pack_text = pack
         else:
             # Reconstruct a JSON pack from a compiled engine.
             rules = [
                 {"id": r["id"], "domain": r["domain"]} for r in pack.rules_summary()
             ]
-            self._pack_json = json.dumps({"version": 1, "rules": rules})
-            self.engine = pack
+            pack_text = json.dumps({"version": 1, "rules": rules})
+
+        if self.shadow:
+            self._pack_json = pack_text
+            data = json.loads(pack_text)
+            full_rules = data.get("rules", [])
+            # Split: shadow-tagged tool rules park; everything else serves.
+            served_rules = [
+                r for r in full_rules
+                if not (isinstance(r.get("tool_call"), dict) and r["tool_call"].get("shadow"))
+            ]
+            shadow_rules = [
+                r for r in full_rules
+                if isinstance(r.get("tool_call"), dict) and r["tool_call"].get("shadow")
+            ]
+            for r in shadow_rules:
+                tc = r["tool_call"]
+                phrase = " ".join(_tokens(tc.get("required_slots") and " ".join(tc["required_slots"]) or r.get("id", "")))
+                # Key the shadow entry by the rule's trigger phrase if present,
+                # else by id — matches how _shadow_observe keys new questions.
+                key = (tc.get("phrase") or r.get("id", ""))
+                self._shadow.setdefault(key, {
+                    "question": key,
+                    "answer": tc.get("missing_slot_reply") or "",
+                    "hits": 0,
+                    "agree": 0,
+                    "rule": r,
+                })
+            served_pack = {"version": data.get("version", 1), "rules": served_rules}
+            self._pack_json_served = json.dumps(served_pack)
+            self.engine = _Engine.from_json(self._pack_json_served)
+            self._shadow_parked_rules = shadow_rules
+        else:
+            self._pack_json = pack_text
+            self.engine = _Engine.from_json(self._pack_json)
+            self._pack_json_served = pack_text
+            self._shadow_parked_rules = []
         self.learned_count = 0
         self._learned_rule_ids = []
 
@@ -448,7 +524,12 @@ class LearningCascade(CascadeEngine):
         return self
 
     def to_pack(self) -> dict:
-        """The current (learned) pack as a plain dict."""
+        """The current (learned) pack as a plain dict.
+
+        ``_pack_json`` is always the full pack (served + learned + promoted
+        shadow rules), so this is the source of truth for export / redeploy.
+        ``_pack_json_served`` is only the *live engine's* view.
+        """
         return json.loads(self._pack_json or json.dumps({"version": 1, "rules": []}))
 
     def learned_rules(self) -> list[dict]:
