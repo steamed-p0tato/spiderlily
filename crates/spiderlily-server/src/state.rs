@@ -516,6 +516,10 @@ impl AppState {
             .await
             .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
         file.write_all(line).await.map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+        // Dropping a tokio File does not guarantee buffered writes land; the
+        // escalation log is read immediately after a response in tests and by
+        // log tailers, so the flush must complete before this returns.
+        file.flush().await.map_err(|e| format!("cannot flush {}: {e}", path.display()))?;
         Ok(())
     }
 }

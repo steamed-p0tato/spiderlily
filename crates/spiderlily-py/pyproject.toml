@@ -10,7 +10,7 @@ ingest = ["pypdf>=4.0"]
 
 [project]
 name = "spiderlily"
-version = "0.1.1"
+version = "0.2.0"
 description = "SpiderLily Python SDK: in-process rule-engine inference plus a zero-dependency hosted client"
 readme = "README.md"
 requires-python = ">=3.9"

@@ -230,11 +230,16 @@ class LearningCascade(CascadeEngine):
         learn: bool = True,
         max_learned: int = 200,
         confidence_weight: float = 0.9,
+        shadow: bool = False,
     ) -> None:
         super().__init__(engine, upstream_url, upstream_key, model, timeout)
         self.learn = learn
         self.max_learned = max_learned
         self.confidence_weight = confidence_weight
+        self.shadow = shadow
+        # Efficacy gate: with shadow=True minted rules park here and are only
+        # served after promote(min_agree) proves them on repeated live traffic.
+        self._shadow: dict[str, dict] = {}
         self._pack_json: Optional[str] = None
         self._learned_rule_ids: list[str] = []
         self.learned_count = 0
@@ -285,6 +290,40 @@ class LearningCascade(CascadeEngine):
         self._learned_rule_ids.append(rule_id)
         self.learned_count += 1
 
+    # -- shadow mode (the efficacy gate) ----------------------------------
+    def _shadow_observe(self, question: str, reply: str) -> None:
+        """Park the escalation in the shadow table and score the repeat."""
+        qtokens = _tokens(question)
+        qphrase = " ".join(qtokens)
+        if not qphrase:
+            return
+        entry = self._shadow.setdefault(
+            qphrase, {"question": question, "answer": reply, "hits": 0, "agree": 0})
+        entry["hits"] += 1
+        if entry["answer"] == reply:
+            entry["agree"] += 1
+
+    def shadow_stats(self) -> list[dict]:
+        """The shadow table: parked questions with their hit/agreement counts."""
+        return [dict(v, phrase=k) for k, v in self._shadow.items()]
+
+    def promote(self, min_agree: int = 2) -> int:
+        """Promote proven shadow rules into the served pack.
+
+        A rule is proven when the same question re-escalated ``min_agree``
+        times and the upstream gave the same answer every time. Returns the
+        number of rules promoted. This is the ONLY path from the shadow
+        table into the served pack.
+        """
+        promoted = 0
+        proven = [k for k, v in self._shadow.items() if v["agree"] >= min_agree]
+        for k in proven:
+            v = self._shadow.pop(k)
+            if self.learned_count < self.max_learned:
+                self._recompile_with(v["question"], v["answer"])
+                promoted += 1
+        return promoted
+
     # -- respond with live learning ---------------------------------------
     def respond(
         self,
@@ -328,9 +367,13 @@ class LearningCascade(CascadeEngine):
             out = {**res.to_dict(), "escalated": True, "upstream": False, "learned": False}
             return out
 
-        # Store the escalation as a new rule (if budget remains).
+        # Store the escalation as a new rule (if budget remains). With
+        # shadow=True the rule parks in the shadow table instead: it is
+        # never served until promote() proves it on repeated live traffic.
         learned = False
-        if self.learned_count < self.max_learned and self._pack_json is not None:
+        if self.shadow:
+            self._shadow_observe(text, reply)
+        elif self.learned_count < self.max_learned and self._pack_json is not None:
             try:
                 self._recompile_with(text, reply)
                 learned = True

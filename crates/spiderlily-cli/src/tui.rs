@@ -183,7 +183,7 @@ pub fn pill_line(resp: &Response, priority: Option<i32>) -> Line<'static> {
     } else {
         Line::from(vec![
             Span::styled("  ● ", accent(TEAL)),
-            Span::styled(format!("{rule}"), accent(TEAL)),
+            Span::styled(rule.to_string(), accent(TEAL)),
             Span::styled(format!(" · {lat} · conf {:.2}", resp.confidence), dim()),
         ])
     }
@@ -588,7 +588,7 @@ impl App {
             Some(reply) => {
                 self.push(Line::from(vec![
                     Span::styled("lily   ", bot_color()),
-                    Span::styled(format!("{reply}"), Style::default().fg(WARM_WHITE)),
+                    Span::styled(reply.to_string(), Style::default().fg(WARM_WHITE)),
                 ]));
                 self.push(pill_line(&resp, priority));
             }
@@ -600,7 +600,7 @@ impl App {
                     Some(Ok((reply, fwd_us))) => {
                         self.push(Line::from(vec![
                             Span::styled("lily   ", bot_color()),
-                            Span::styled(format!("{reply}"), Style::default().fg(WARM_WHITE)),
+                            Span::styled(reply.to_string(), Style::default().fg(WARM_WHITE)),
                         ]));
                         self.push(Line::from(vec![
                             Span::styled("  ↗ ".to_string(), accent(AMBER)),
@@ -906,7 +906,6 @@ fn draw(frame: &mut ratatui::Frame, app: &mut App) {
     };
     let header = match spin {
         Some(sp) => {
-            let sp = sp;
             Line::from(vec![
                 Span::styled("❀ SPIDERLILY", accent(CRIMSON)),
                 Span::styled(format!(" {ver}"), dim()),
