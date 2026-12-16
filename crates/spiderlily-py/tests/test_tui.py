@@ -101,3 +101,9 @@ def test_shadow_table_and_help_hint(cap_console):
     assert "learned.refund" in out and "agreement" in out
     t._render_help_hint()
     assert "/help" in cap_console.getvalue()
+
+def test_parse_slash_includes_shadow():
+    assert tui.parse_slash("/shadow") == ("shadow", None)
+    assert tui.parse_slash("/shadow promote") == ("shadow", "promote")
+    # Unknown still unknown.
+    assert tui.parse_slash("/nope") == ("unknown", "/nope")

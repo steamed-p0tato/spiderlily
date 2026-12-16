@@ -212,7 +212,7 @@ def parse_slash(text: str) -> tuple[str, str | None] | None:
         return None
     cmd = m.group("cmd").lower()
     arg = (m.group("arg") or "").strip() or None
-    known = {"help", "reset", "slots", "rules", "threshold", "exit", "quit"}
+    known = {"help", "reset", "slots", "rules", "shadow", "threshold", "exit", "quit"}
     if cmd not in known:
         return ("unknown", text.strip())
     return (cmd, arg)

@@ -487,10 +487,10 @@ n = c.promote(min_agree=2)                       # promote proven rules
 ```
 
 The Rich TUI exposes it: run with `--shadow` and use `/shadow` to inspect
-the table or `/shadow promote` to promote proven rules. Note the gate
-keys on the normalized question phrase: a repeat earns `agree` only when
-the upstream gives the **same** answer, so `promote(min_agree=2)` needs two
-agreed repetitions of the same question.
+the table or `/shadow promote` to promote proven rules. The gate keys on the
+normalized question phrase: `agree` counts repetitions where the upstream
+repeats the **same** answer, so `promote(min_agree=2)` needs the same
+question to re-escalate twice with matching answers (third occurrence).
 
 ### Audit tooling (`tools/lily-audit`)
 
@@ -586,7 +586,8 @@ cargo clippy --workspace --all-targets
 
 ```sh
 .venv/bin/python -m pytest crates/spiderlily-py/tests -q
-#   50 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 7 TUI, 5 tools, 15 builder
+#   61 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 9 TUI,
+#              5 tools, 15 builder, 4 shadow, 5 shadow-promote
 
 cd crates/spiderlily-py
 python bench_qps.py                # venv active; in-process QPS benchmark on the compiled pack
