@@ -25,4 +25,5 @@ jobs:
       - run: uv pip install --python .venv/bin/python "maturin>=1" rich pytest
       - run: cd crates/spiderlily-py && VIRTUAL_ENV=../../.venv ../../.venv/bin/python -m maturin develop --release
       - run: .venv/bin/python -m pytest crates/spiderlily-py/tests -q
+      - run: uv pip install --python .venv/bin/python -e tools/lily-audit
       - run: .venv/bin/python -m pytest tools/lily-audit/tests -q
