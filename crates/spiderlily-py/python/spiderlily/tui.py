@@ -122,6 +122,9 @@ def render_bot(reply, resp, priority) -> None:
         ))
     if resp.reply is not None:
         console.print(Text(f"  {resp.reply}", style="brand"))
+    tc = getattr(resp, "tool_call", None)
+    if tc:
+        _render_tool_call(tc)
 
 
 def render_forwarded(reply: str, latency_us: int, learned: bool) -> None:
@@ -133,6 +136,17 @@ def render_forwarded(reply: str, latency_us: int, learned: bool) -> None:
     ))
     if reply:
         console.print(Text(f"  {reply}", style="brand"))
+
+
+def _render_tool_call(tool_call: dict) -> None:
+    """A deterministic tool call in the WARL idiom: steel sigil + args."""
+    name = tool_call.get("name", "?")
+    args = tool_call.get("arguments") or {}
+    arg_str = ", ".join(f"{k}={v}" for k, v in args.items())
+    console.print(Text.assemble(
+        ("▌ ", "accent"), ("tool ", "accent"),
+        (f"{name}({arg_str})", "brand"),
+    ))
 
 
 def render_rules_summary(engine, pack_label: str, filter_: str | None) -> None:
@@ -300,6 +314,13 @@ def repl(engine, pack_label: str, version: str, load_ms: float,
                 ))
                 if out.get("reply"):
                     console.print(Text(f"  {out['reply']}", style="brand"))
+                tc = out.get("tool_call")
+                if tc:
+                    _render_tool_call(tc)
+                    if "tool_result" in out:
+                        res = out["tool_result"]
+                        import json as _json
+                        console.print(Text(f"  result: {_json.dumps(res)}", style="ghost"))
         else:
             resp = engine.respond(text, session)
             turns += 1

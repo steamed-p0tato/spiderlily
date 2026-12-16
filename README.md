@@ -586,7 +586,7 @@ cargo clippy --workspace --all-targets
 
 ```sh
 .venv/bin/python -m pytest crates/spiderlily-py/tests -q
-#   61 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 9 TUI,
+#   62 tests: 11 SDK/parity/cascade/client, 6 learning, 6 finetune, 10 TUI,
 #              5 tools, 15 builder, 4 shadow, 5 shadow-promote
 
 cd crates/spiderlily-py

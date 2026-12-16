@@ -107,3 +107,11 @@ def test_parse_slash_includes_shadow():
     assert tui.parse_slash("/shadow promote") == ("shadow", "promote")
     # Unknown still unknown.
     assert tui.parse_slash("/nope") == ("unknown", "/nope")
+
+def test_render_tool_call_and_missing_slot_hint(cap_console):
+    import spiderlily.tui as t
+    t._render_tool_call({"name": "get_order_status",
+                         "arguments": {"order_id": "12345"}})
+    out = cap_console.getvalue()
+    assert "get_order_status" in out
+    assert "order_id=12345" in out
