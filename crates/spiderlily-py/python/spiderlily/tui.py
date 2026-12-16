@@ -25,15 +25,11 @@ import time
 from pathlib import Path
 
 try:
-    import rich
     from rich import box
     from rich.console import Console, Group
-    from rich.live import Live
-    from rich.markup import escape
     from rich.panel import Panel
     from rich.padding import Padding
     from rich.prompt import Prompt
-    from rich.spinner import Spinner
     from rich.table import Table
     from rich.text import Text
     from rich.theme import Theme
@@ -67,22 +63,6 @@ THEME = Theme(
 console = Console(theme=THEME)
 
 
-def _title(label: str, style: str = "accent", sigil: str = "▌") -> Text:
-    """A stark, uppercase panel title with a block sigil (no emoji)."""
-    t = Text()
-    t.append(f"{sigil} ", style=f"[{style}]")
-    t.append(label.upper(), style=style)
-    return t
-
-
-def _leader(key: str, val: str, width: int = 60) -> Text:
-    """A dotted-leader readout line: ``KEY .......... value``."""
-    k = key.upper()
-    v = str(val)
-    dots = max(3, width - len(k) - len(v) - 2)
-    return Text.assemble((k, "muted"), (" " + "." * dots + " ", "ghost"), (v, "accent"))
-
-
 def _fmt_latency(us: int) -> str:
     if us >= 1000:
         return f"{us / 1000:.1f}ms"
@@ -91,26 +71,27 @@ def _fmt_latency(us: int) -> str:
 
 # --- Welcome / header -------------------------------------------------------
 def render_welcome(engine, pack_label: str, load_ms: float, version: str) -> None:
-    """A stark, centered welcome block (WARL banner style)."""
-    rule_count = engine.rule_count
-    logo = Text()
-    logo.append("SPIDERLILY ", style="brand")
-    logo.append(f"v{version}", style="muted")
-    logo.append("  ·  deterministic rule engine", style="ghost")
-    hint = Text.assemble(
-        ("▌ ", "frame"),
-        ("/help for commands · /rules [filter] · /threshold 0.0–1.0 · /exit", "muted"),
+    """A clean bordered welcome panel. Grid of plain-text readouts — no block
+    sigils or dotted leaders, so it can't misalign against a wide-glyph font."""
+    grid = Table.grid(padding=(0, 1))
+    grid.add_column(justify="left")
+    grid.add_column(justify="left")
+    grid.add_row(
+        Text.assemble(("PACK", "muted"), (f"  {pack_label}", "accent")),
+        Text.assemble(("RULES", "muted"), (f"  {engine.rule_count}", "accent")),
     )
-    readout = Group(
-        _leader("pack", pack_label, 48),
-        _leader("rules", str(rule_count), 48),
-        _leader("loaded", f"{load_ms:.1f} ms", 48),
-        _leader("engine", "deterministic · rule-based", 48),
+    grid.add_row(
+        Text.assemble(("LOADED", "muted"), (f"  {load_ms:.1f} ms", "accent")),
+        Text.assemble(("ENGINE", "muted"), ("  deterministic · rule-based", "accent")),
+    )
+    body = Group(
+        Text.assemble(("SPIDERLILY ", "brand"), (f"v{version}", "muted"),
+                      ("   /help for commands", "ghost")),
+        grid,
     )
     console.print()
-    console.print(Padding(logo, (0, 0, 0, 1)))
-    console.print(Padding(hint, (0, 0, 1, 0)))
-    console.print(Padding(readout, (1, 0, 0, 0)))
+    console.print(Padding(Panel(body, box=box.SQUARE, border_style="frame",
+                                padding=(1, 2)), (0, 0, 0, 0)))
     console.print()
 
 
@@ -227,8 +208,8 @@ def repl(engine, pack_label: str, version: str, load_ms: float,
 
     while True:
         try:
-            raw = Prompt.ask(Text.assemble(("▌ ", "user"), ("", "user")),
-                             style="brand", show_default=False)
+            raw = Prompt.ask(Text.assemble(("▌ ", "user")),
+                             show_default=False)
         except (EOFError, KeyboardInterrupt):
             console.print()
             console.print(Text("bye", style="ghost"))
