@@ -1,0 +1,72 @@
+{
+ "version": 1,
+ "rules": [
+  {
+   "id": "ms.weather.city",
+   "domain": "multistep",
+   "priority": 2000,
+   "topic": "weather",
+   "triggers": {"keywords": ["weather", "temperature", "forecast"], "avoid": ["poem", "joke"]},
+   "slot_extractors": [
+    {"slot": "city_a", "pattern": "\\b(?:in|at|for) ([a-z0-9]+(?: [a-z0-9]+){0,3})", "group": 1}
+   ],
+   "memory_writes": [
+    {"op": "set_slot", "slot": "city_a", "value": "{city_a}"},
+    {"op": "set_topic", "topic": "weather"}
+   ],
+   "responses": [],
+   "tool_call": {
+    "name": "get_weather",
+    "arguments": {"city": "{city_a}"},
+    "required_slots": ["city_a"],
+    "missing_slot_reply": "Which city's weather?"
+   }
+  },
+  {
+   "id": "ms.weather.second",
+   "domain": "multistep",
+   "priority": 2100,
+   "topic": "weather",
+   "required_context": {"slots": ["city_a"], "topic": "weather"},
+   "triggers": {
+    "all_of": [["and", "what", "about"]],
+    "keywords": ["and", "what about", "also", "compare"],
+    "avoid": ["poem", "joke"]
+   },
+   "slot_extractors": [
+    {"slot": "city_b", "pattern": "\\b(?:about|in|at|for) ([a-z0-9]+(?: [a-z0-9]+){0,3})", "group": 1}
+   ],
+   "memory_writes": [
+    {"op": "set_slot", "slot": "city_b", "value": "{city_b}"}
+   ],
+   "responses": [],
+   "tool_call": {
+    "name": "get_weather",
+    "arguments": {"city": "{city_b}"},
+    "required_slots": ["city_b"],
+    "missing_slot_reply": "Which second city?"
+   }
+  },
+  {
+   "id": "ms.weather.reading",
+   "domain": "multistep",
+   "priority": 2000,
+   "topic": "weather",
+   "required_context": {"slots": ["tool_result_get_weather"]},
+   "triggers": {"keywords": ["raining", "reading", "latest", "temperature"], "avoid": ["poem", "joke"]},
+   "responses": ["Latest reading: {tool_result_get_weather}"]
+  },
+  {
+   "id": "ms.weather.reset",
+   "domain": "multistep",
+   "priority": 2200,
+   "topic": "weather",
+   "triggers": {"phrases": ["reset", "clear session", "start over"]},
+   "memory_writes": [
+    {"op": "clear_slot", "slot": "city_a"},
+    {"op": "clear_slot", "slot": "city_b"}
+   ],
+   "responses": ["Session cleared."]
+  }
+ ]
+}

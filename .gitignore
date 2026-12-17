@@ -12,3 +12,6 @@ crates/spiderlily-py/Cargo.lock
 crates/spiderlily-py/target/
 crates/spiderlily-py/python/spiderlily/_spiderlily.abi3.so
 crates/spiderlily-py/python/spiderlily/*.so
+
+# gtm bench derived cache (HF stream cache, rebuilt by bench_support.py)
+tools/gtm-bench/cache_rows.json

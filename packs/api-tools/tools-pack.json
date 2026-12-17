@@ -1,0 +1,66 @@
+{
+ "version": 1,
+ "rules": [
+  {
+   "id": "tools.weather",
+   "domain": "tools",
+   "priority": 2000,
+   "topic": "weather",
+   "triggers": {
+    "keywords": ["weather", "forecast", "temperature", "temperature", "raining", "rain", "humid"],
+    "avoid": ["poem", "joke", "story", "song"]
+   },
+   "slot_extractors": [
+    {"slot": "city", "pattern": "\\b(?:in|at|for) ([a-z0-9]+(?: [a-z0-9]+){0,3})", "group": 1}
+   ],
+   "responses": [],
+   "tool_call": {
+    "name": "get_weather",
+    "arguments": {"city": "{city}"},
+    "required_slots": ["city"],
+    "missing_slot_reply": "Which city's weather?"
+   }
+  },
+  {
+   "id": "tools.fx",
+   "domain": "tools",
+   "priority": 2000,
+   "topic": "fx",
+   "triggers": {
+    "keywords": ["exchange", "rate", "convert", "usd", "eur", "inr", "gbp", "jpy", "aud", "cad", "chf", "forex"],
+    "avoid": ["poem", "joke", "story"]
+   },
+   "slot_extractors": [
+    {"slot": "fx_base", "pattern": "\\b(usd|eur|inr|gbp|jpy|aud|cad|chf)\\b", "group": 1},
+    {"slot": "fx_quote", "pattern": "\\b(?:to|in|into) ([a-z]{3})\\b", "group": 1}
+   ],
+   "responses": [],
+   "tool_call": {
+    "name": "fx_rate",
+    "arguments": {"base": "{fx_base}", "quote": "{fx_quote}"},
+    "required_slots": ["fx_base", "fx_quote"],
+    "missing_slot_reply": "Which currencies? Say it like: convert usd to inr"
+   }
+  },
+  {
+   "id": "tools.define",
+   "domain": "tools",
+   "priority": 2000,
+   "topic": "define",
+   "triggers": {
+    "keywords": ["define", "meaning", "definition", "dictionary"],
+    "avoid": ["poem", "joke", "life", "love"]
+   },
+   "slot_extractors": [
+    {"slot": "word", "pattern": "\\b(?:define|meaning of|definition of) ([a-z]+)", "group": 1}
+   ],
+   "responses": [],
+   "tool_call": {
+    "name": "define_word",
+    "arguments": {"word": "{word}"},
+    "required_slots": ["word"],
+    "missing_slot_reply": "Which word?"
+   }
+  }
+ ]
+}

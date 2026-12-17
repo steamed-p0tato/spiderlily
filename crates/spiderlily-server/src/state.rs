@@ -244,7 +244,7 @@ impl AppState {
         self.data_dir.join("packs")
     }
 
-    fn escalations_path(&self, tenant_id: &str) -> PathBuf {
+    pub(crate) fn escalations_path(&self, tenant_id: &str) -> PathBuf {
         self.data_dir
             .join("escalations")
             .join(format!("{tenant_id}.jsonl"))

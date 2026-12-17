@@ -1,0 +1,146 @@
+{
+ "source": "https://raw.githubusercontent.com/modelcontextprotocol/servers/main/README.md",
+ "servers": [
+  {
+   "name": "Everything",
+   "name_folded": "everything",
+   "desc": "Reference / test server with prompts, resources, and tools.",
+   "path": "src/everything",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Fetch",
+   "name_folded": "fetch",
+   "desc": "Web content fetching and conversion for efficient LLM usage.",
+   "path": "src/fetch",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Filesystem",
+   "name_folded": "filesystem",
+   "desc": "Secure file operations with configurable access controls.",
+   "path": "src/filesystem",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Git",
+   "name_folded": "git",
+   "desc": "Tools to read, search, and manipulate Git repositories.",
+   "path": "src/git",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Memory",
+   "name_folded": "memory",
+   "desc": "Knowledge graph-based persistent memory system.",
+   "path": "src/memory",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Sequential Thinking",
+   "name_folded": "sequential thinking",
+   "desc": "Dynamic and reflective problem-solving through thought sequences.",
+   "path": "src/sequentialthinking",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Time",
+   "name_folded": "time",
+   "desc": "Time and timezone conversion capabilities.",
+   "path": "src/time",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "AWS KB Retrieval",
+   "name_folded": "aws kb retrieval",
+   "desc": "Retrieval from AWS Knowledge Base using Bedrock Agent Runtime.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/aws-kb-retrieval-server",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Brave Search",
+   "name_folded": "brave search",
+   "desc": "Web and local search using Brave's Search API. Has been replaced by the [official server](https://github.com/brave/brave-search-mcp-server) ([`@brave/brave-search-mcp-server`](https://www.npmjs.com/package/@brave/brave-search-mcp-server)).",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/brave-search",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "EverArt",
+   "name_folded": "everart",
+   "desc": "AI image generation using various models.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/everart",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "GitHub",
+   "name_folded": "github",
+   "desc": "Repository management, file operations, and GitHub API integration.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/github",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "GitLab",
+   "name_folded": "gitlab",
+   "desc": "GitLab API, enabling project management.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/gitlab",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Google Drive",
+   "name_folded": "google drive",
+   "desc": "File access and search capabilities for Google Drive.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/gdrive",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Google Maps",
+   "name_folded": "google maps",
+   "desc": "Location services, directions, and place details.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/google-maps",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "PostgreSQL",
+   "name_folded": "postgresql",
+   "desc": "Read-only database access with schema inspection.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/postgres",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Puppeteer",
+   "name_folded": "puppeteer",
+   "desc": "Browser automation and web scraping.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/puppeteer",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Redis",
+   "name_folded": "redis",
+   "desc": "Interact with Redis key-value stores.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/redis",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Sentry",
+   "name_folded": "sentry",
+   "desc": "Retrieving and analyzing issues from Sentry.io.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/sentry",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "Slack",
+   "name_folded": "slack",
+   "desc": "Channel management and messaging capabilities. Now maintained by [Zencoder](https://github.com/zencoderai/slack-mcp-server)",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/slack",
+   "cat": "reference-servers"
+  },
+  {
+   "name": "SQLite",
+   "name_folded": "sqlite",
+   "desc": "Database interaction and business intelligence capabilities.",
+   "path": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/sqlite",
+   "cat": "reference-servers"
+  }
+ ],
+ "skipped": 0
+}
