@@ -21,8 +21,10 @@ from .builder import (
 )
 from .cascade import CascadeEngine, LearningCascade, UpstreamError
 from .client import Client, ClientError
+from .report import report_for, savings
+from .tools import execute, register_all
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = [
     "SAFETY_PRIORITY_MIN",
     "Engine",
@@ -45,5 +47,10 @@ __all__ = [
     "chunk_text",
     "attach_rules",
     "build_and_attach",
+    # v0.3.0: tool execution + frontdoor reporting
+    "execute",
+    "register_all",
+    "report_for",
+    "savings",
     "__version__",
 ]
