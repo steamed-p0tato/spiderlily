@@ -2,7 +2,9 @@
    site/index.html and site/assets/gen-ui.js read the contract from here;
    site/design/machine.json reads the motion numbers from :root custom props
    by convention (durations/easings duplicated there for machine parsing). */
-:root {
+/* :root:root doubles specificity so these always win over system.css defaults,
+   regardless of file order */
+:root:root {
   /* ground */
   --p-bg: #0f0f0f;
   --p-surface: #1a1a1a;
