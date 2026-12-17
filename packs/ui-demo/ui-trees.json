@@ -1,0 +1,66 @@
+{
+  "$comment": "Sidecar for packs/ui-demo/ui-pack.json: tone + ui tree per rule id, plus the fallback. The pack stays pure engine rules; this file is what /v1/demo merges into the response. Trees mirror site/assets/ui-pack-fixture.js exactly (certified parity).",
+  "version": 1,
+  "fallback": {
+    "id": "ui.fallback",
+    "tone": "model",
+    "latency_ms": 1400,
+    "reply": "No rule matched. The model took this one. Every such miss is mined into tomorrow's rules.",
+    "ui": { "op": "replace", "target": "#gu-stage", "tree": { "t": "Card", "props": { "title": "Answered by the model", "badge": { "tone": "model", "label": "MODEL · 1.4s" } }, "children": [
+      { "t": "StatusBadge", "props": { "tone": "quiet", "label": "queued for rule mining" } }
+    ] } }
+  },
+  "rules": {
+    "ui.order.cancel": {
+      "tone": "det",
+      "ui": { "op": "replace", "target": "#gu-stage", "tree": { "t": "Card", "props": { "title": "Cancel an order", "meta": "Orders on this account" }, "children": [
+        { "t": "Picker", "props": { "name": "order", "options": [ { "label": "#1234 — Running shoes", "note": "delivered Tue" }, { "label": "#1235 — Desk lamp", "note": "in transit" }, { "label": "#1236 — Office chair", "note": "processing" } ] } },
+        { "t": "Button", "props": { "label": "Cancel selected order", "action": "cancel_order" } },
+        { "t": "Button", "props": { "label": "Keep everything", "action": "dismiss", "variant": "ghost" } }
+      ] } }
+    },
+    "ui.weather": {
+      "tone": "det",
+      "ui": { "op": "replace", "target": "#gu-stage", "tree": { "t": "Card", "props": { "title": "Weather — {city}", "meta": "open-meteo, fetched after the rule fired" }, "children": [
+        { "t": "StatusBadge", "props": { "tone": "det", "label": "27.7°C · overcast · 78% humidity" } },
+        { "t": "Chart", "props": { "title": "Next 6 hours", "data": [27, 27, 28, 28, 27, 26] } },
+        { "t": "Button", "props": { "label": "Hourly forecast", "action": "weather_hourly", "variant": "ghost" } }
+      ] } }
+    },
+    "ui.fx": {
+      "tone": "det",
+      "ui": { "op": "replace", "target": "#gu-stage", "tree": { "t": "Card", "props": { "title": "{amount} USD/INR", "meta": "frankfurter.dev, fetched after the rule fired" }, "children": [
+        { "t": "StatusBadge", "props": { "tone": "det", "label": "1 USD = 92.14 INR" } },
+        { "t": "Table", "props": { "head": ["Amount", "Rate", "Result"], "rows": [["{amount}", "92.14", "{amount} × 92.14 INR"]] } },
+        { "t": "Chart", "props": { "title": "30-day trend", "data": [91.2, 91.6, 91.4, 91.9, 92.0, 92.14] } }
+      ] } }
+    },
+    "ui.billing": {
+      "tone": "det",
+      "ui": { "op": "replace", "target": "#gu-stage", "tree": { "t": "Card", "props": { "title": "Billing history", "meta": "This account · Dec" }, "children": [
+        { "t": "Table", "props": { "head": ["Date", "Item", "Amount", "Status"], "rows": [
+          ["Dec 14", "Pro plan", "$29.00", "paid"],
+          ["Dec 14", "Pro plan", "$29.00", "DUPLICATE"],
+          ["Dec 01", "Pro plan", "$29.00", "paid"]
+        ] } },
+        { "t": "Button", "props": { "label": "Dispute the duplicate", "action": "dispute_charge" } },
+        { "t": "Button", "props": { "label": "Download receipts", "action": "receipts", "variant": "ghost" } }
+      ] } }
+    },
+    "ui.escalate.poem": {
+      "tone": "model",
+      "latency_ms": 912,
+      "ui": { "op": "replace", "target": "#gu-stage", "tree": { "t": "Card", "props": { "title": "A haiku about shipping", "meta": "tier-2 model · authored live", "badge": { "tone": "model", "label": "MODEL · 912ms" } }, "children": [
+        { "t": "Input", "props": { "label": "Regenerate with a topic", "placeholder": "rain, deadlines, a lost parcel…" } },
+        { "t": "Button", "props": { "label": "Ask again", "action": "regenerate" } }
+      ] } }
+    },
+    "ui.refuse.account": {
+      "tone": "refuse",
+      "ui": { "op": "replace", "target": "#gu-stage", "tree": { "t": "Card", "props": { "title": "Escalated", "badge": { "tone": "refuse", "label": "REFUSED · 4µs" } }, "children": [
+        { "t": "StatusBadge", "props": { "tone": "model", "label": "forwarded to your LLM · 1 call" } },
+        { "t": "Button", "props": { "label": "What gets escalated?", "action": "honest_limits", "variant": "ghost" } }
+      ] } }
+    }
+  }
+}

@@ -16,9 +16,15 @@
   const railToggle = () => $("gu-artifact-toggle");
   let ledgerRows = [];
   let meterMs = 0, meterCalls = 0;
+  /* anonymous session id: sticks in localStorage, rides every beacon */
+  const SID = (() => { try {
+    let s = localStorage.getItem("sl_sid");
+    if (!s) { s = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem("sl_sid", s); }
+    return s;
+  } catch (_) { return "anon"; } })();
 
   function beacon(e, meta) {
-    try { navigator.sendBeacon("/v1/event", JSON.stringify({ e, t: Date.now(), meta: meta || {} })); } catch (_) {}
+    try { navigator.sendBeacon("/v1/event", JSON.stringify({ e, t: Date.now(), s: SID, p: location.pathname, meta: meta || {} })); } catch (_) {}
   }
   function setState(word, tone) {
     const w = $("gu-word"); if (!w) return;
@@ -90,10 +96,21 @@
   function showArtifact(tree) { railBody.textContent = JSON.stringify(tree, null, 2); }
 
   /* ---- the state machine (site/design/machine.json) ---- */
-  function resolve(query) {
+  function resolveFixture(query) {
     const pack = window.UI_PACK_FIXTURE;
     for (const r of pack.rules) if (r.match.test(query)) return r;
     return pack.fallback;
+  }
+  /* live first: the real engine answers through lily-site; the fixture is the
+     offline understudy (file://, or the server not deployed yet) */
+  async function resolveLive(query) {
+    try {
+      const res = await fetch("/v1/demo?q=" + encodeURIComponent(query));
+      if (!res.ok) throw new Error(String(res.status));
+      const j = await res.json();
+      if (j && j.id && j.tone && j.ui) return j;
+    } catch (_) {}
+    return null;
   }
   function enter(r, query) {
     const slots = typeof r.slots === "function" ? r.slots(query) : (r.slots || {});
@@ -129,9 +146,13 @@
     const i = input();
     const q = i.value.trim();
     if (!q || stage().dataset.state === "ROUTING") return;
+    if (e.isTrusted) beacon("demo_run", { q });
     setState("ROUTING", "det");
     i.setAttribute("readonly", "readonly");
-    setTimeout(() => { i.removeAttribute("readonly"); enter(resolve(q), q); }, T.SCAN);
+    setTimeout(() => {
+      i.removeAttribute("readonly");
+      resolveLive(q).then(r => enter(r || resolveFixture(q), q));
+    }, T.SCAN);
   });
   document.addEventListener("click", async e => {
     const cp = e.target.closest("[data-copy]");
@@ -205,6 +226,28 @@
     }, 4600);
   }
   scheduleAuto(4000);
+
+  setState("IDLE", "quiet");
+  beacon("view", { v: "instrument-1" });
+
+  /* lead capture: the close section's form posts to /v1/leads (lily-site) */
+  document.addEventListener("submit", async e => {
+    if (!e.target || e.target.id !== "lead-form") return;
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const btn = e.target.querySelector("button");
+    try {
+      const res = await fetch("/v1/leads", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: String(fd.get("email") || ""), source: "close-report" }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      beacon("lead", { source: "close-report" });
+      if (btn) { btn.textContent = "sent. watch your inbox."; btn.disabled = true; }
+    } catch (_) {
+      if (btn) btn.textContent = "not deployed yet. run the quickstart.";
+    }
+  });
 
   /* ---- the bloom: the lily draws itself when the moment enters the view ---- */
   const bloom = document.querySelector(".mo-lily");

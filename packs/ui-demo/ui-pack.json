@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "ui.order.cancel",
+      "domain": "ui-demo",
+      "priority": 100,
+      "topic": "orders",
+      "triggers": { "keywords": ["cancel", "order", "return", "purchase", "item"] },
+      "slot_extractors": [
+        { "slot": "order_id", "pattern": "#?(\\d{3,6})", "group": 1 }
+      ],
+      "memory_writes": [
+        { "op": "set_slot", "slot": "order_id", "value": "{order_id}" }
+      ],
+      "responses": ["Which order? I pulled up the ones on this account."]
+    },
+    {
+      "id": "ui.weather",
+      "domain": "ui-demo",
+      "priority": 110,
+      "topic": "weather",
+      "triggers": { "keywords": ["weather", "rain", "temperature", "forecast"], "avoid": ["poem", "joke"] },
+      "slot_extractors": [
+        { "slot": "city", "pattern": "\\b(?:in|at|for|about)\\s+([a-z]{3,20})", "group": 1 }
+      ],
+      "memory_writes": [
+        { "op": "set_slot", "slot": "city", "value": "{city}" }
+      ],
+      "responses": ["Live reading for {city}, pulled while the answer rendered."]
+    },
+    {
+      "id": "ui.fx",
+      "domain": "ui-demo",
+      "priority": 120,
+      "topic": "fx",
+      "triggers": { "keywords": ["convert", "exchange", "usd", "inr", "eur", "gbp", "forex", "fx"] },
+      "slot_extractors": [
+        { "slot": "amount", "pattern": "(\\d+)\\s*(?:usd|inr|eur|gbp)", "group": 1 }
+      ],
+      "memory_writes": [
+        { "op": "set_slot", "slot": "amount", "value": "{amount}" }
+      ],
+      "responses": ["{amount} at the live mid-rate."]
+    },
+    {
+      "id": "ui.billing",
+      "domain": "ui-demo",
+      "priority": 130,
+      "topic": "billing",
+      "triggers": { "keywords": ["charged", "twice", "double", "refund", "billing", "invoice", "receipt"] },
+      "responses": ["Your last three invoices. The disputed one is flagged."]
+    },
+    {
+      "id": "ui.escalate.poem",
+      "domain": "ui-demo",
+      "priority": 90,
+      "topic": "generation",
+      "triggers": { "keywords": ["poem", "poetry", "verse", "haiku", "story", "joke"] },
+      "responses": ["That one is for the model."]
+    },
+    {
+      "id": "ui.refuse.account",
+      "domain": "ui-demo",
+      "priority": 200,
+      "topic": "account",
+      "triggers": { "keywords": ["balance", "account", "password", "subscription"] },
+      "responses": ["Your balance lives in your account system. No rule can know it."]
+    }
+  ]
+}
