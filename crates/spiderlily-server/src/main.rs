@@ -12,6 +12,7 @@ use spiderlily_server::AppState;
 
 const USAGE: &str = "\
 Usage:
+  spiderlily-server frontdoor --name <name> [--upstream-url <url>] [--route <domain>=<url> ...] [--default-route <url>] [--pack <pack>] [--bind <addr:port>] [--data-dir <dir>]
   spiderlily-server create-tenant --name <name> [--upstream-url <url>] [--route <domain>=<url> ...] [--default-route <url>] [--data-dir <dir>]
   spiderlily-server serve [--bind <addr:port>] [--data-dir <dir>]
 
@@ -43,6 +44,8 @@ fn run(args: Vec<String>) -> Result<(), String> {
             // The one-command product: create tenant -> deploy pack -> serve.
             let mut name: Option<String> = None;
             let mut upstream_url: Option<String> = None;
+            let mut routes: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+            let mut default_route: Option<String> = None;
             let mut pack_path: Option<PathBuf> = None;
             let mut bind = "0.0.0.0:8080".to_string();
             let mut data_dir = PathBuf::from("./data");
@@ -50,6 +53,10 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 match arg.as_str() {
                     "--name" => name = Some(next_value(&mut args, "--name")?),
                     "--upstream-url" => upstream_url = Some(next_value(&mut args, "--upstream-url")?),
+                    "--route" => parse_route(&mut routes, next_value(&mut args, "--route")?)?,
+                    "--default-route" => {
+                        default_route = Some(next_value(&mut args, "--default-route")?)
+                    }
                     "--pack" => pack_path = Some(PathBuf::from(next_value(&mut args, "--pack")?)),
                     "--bind" => bind = next_value(&mut args, "--bind")?,
                     "--data-dir" => data_dir = PathBuf::from(next_value(&mut args, "--data-dir")?),
@@ -71,7 +78,12 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 {
                     let state = AppState::load(&data_dir).await?;
                     let (tenant_id, api_key) = state
-                        .create_tenant(&name, upstream_url.clone(), Default::default(), None)
+                        .create_tenant(
+                            &name,
+                            upstream_url.clone(),
+                            routes.clone(),
+                            default_route.clone(),
+                        )
                         .await?;
                     if let Some(p) = &pack_path {
                         let bytes = std::fs::read(p)
@@ -88,7 +100,16 @@ fn run(args: Vec<String>) -> Result<(), String> {
                     println!();
                     println!("Hits are answered here, free, in microseconds.");
                     println!("Misses forward to {} and are logged for the learning loop.",
-                        upstream_url.as_deref().unwrap_or("(no upstream configured: misses escalate)"));
+                        upstream_url.as_deref().or(default_route.as_deref())
+                            .unwrap_or("(no upstream configured: misses escalate)"));
+                    let mut route_rows: Vec<_> = routes.iter().collect();
+                    route_rows.sort();
+                    for (domain, url) in route_rows {
+                        println!("  route {domain} -> {url}");
+                    }
+                    if let Some(url) = &default_route {
+                        println!("  default route -> {url}");
+                    }
                     println!();
                     println!("Money view (repeatable share of your misses):");
                     println!("  .venv/bin/python -m spiderlily.report --url http://{bind} --key <api_key> --llm-cost 0.99 --svg decay.svg");
@@ -118,16 +139,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 match arg.as_str() {
                     "--name" => name = Some(next_value(&mut args, "--name")?),
                     "--upstream-url" => upstream_url = Some(next_value(&mut args, "--upstream-url")?),
-                    "--route" => {
-                        let spec = next_value(&mut args, "--route")?;
-                        let (domain, url) = spec.split_once('=').ok_or_else(|| {
-                            format!("--route expects <domain>=<url>, got {spec:?}\n\n{USAGE}")
-                        })?;
-                        if domain.trim().is_empty() || url.trim().is_empty() {
-                            return Err(format!("--route expects <domain>=<url>, got {spec:?}\n\n{USAGE}"));
-                        }
-                        routes.insert(domain.trim().to_lowercase(), url.trim().to_string());
-                    }
+                    "--route" => parse_route(&mut routes, next_value(&mut args, "--route")?)?,
                     "--default-route" => default_route = Some(next_value(&mut args, "--default-route")?),
                     "--data-dir" => data_dir = PathBuf::from(next_value(&mut args, "--data-dir")?),
                     "-h" | "--help" => {
@@ -190,6 +202,22 @@ fn run(args: Vec<String>) -> Result<(), String> {
         }
         Some(other) => Err(format!("unknown command: {other}\n\n{USAGE}")),
     }
+}
+
+fn parse_route(
+    routes: &mut std::collections::HashMap<String, String>,
+    spec: String,
+) -> Result<(), String> {
+    let (domain, url) = spec
+        .split_once('=')
+        .ok_or_else(|| format!("--route expects <domain>=<url>, got {spec:?}\n\n{USAGE}"))?;
+    if domain.trim().is_empty() || url.trim().is_empty() {
+        return Err(format!(
+            "--route expects <domain>=<url>, got {spec:?}\n\n{USAGE}"
+        ));
+    }
+    routes.insert(domain.trim().to_lowercase(), url.trim().to_string());
+    Ok(())
 }
 
 fn next_value(args: &mut std::iter::Peekable<std::vec::IntoIter<String>>, flag: &str) -> Result<String, String> {

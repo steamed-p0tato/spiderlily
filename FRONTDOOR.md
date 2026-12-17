@@ -14,6 +14,8 @@ spiderlily-server frontdoor --name acme \
   --upstream-url https://your-current-llm.example/v1 \
   --pack examples/support-starter-pack.json \
   --bind 0.0.0.0:8080
+# per-domain routing has parity with create-tenant:
+#   --route <domain>=<url> (repeatable) --default-route <url>
 
 # 2. Point your app at it (same request/response shape as before)
 curl -X POST http://127.0.0.1:8080/v1/chat/completions \
@@ -44,12 +46,16 @@ tier-0 answered it and your LLM was never called.
 Every escalation is logged. Repeats prove which questions deserve rules;
 the learning loop (shadow-gated: `LearningCascade(shadow=True)`) promotes
 only the rules that answer correctly on repeated live traffic. The
-measured baseline on a public corpus: 91.7% tier-0 accuracy with a 0.0
-false-positive rate at p99 10 µs (`tools/gtm-bench/`, rerun with one
-command). The decay projection in the report is labeled as a projection.
+measured baseline on a public corpus: 91.7% tier-0 accuracy (605/660),
+1.7% wrong-answer rate (11/660 wrong-rule hits), 6.7% abstention and
+escalation, p99 6 µs (`tools/gtm-bench/`, rerun with one command). The decay
+projection in the report is labeled as a projection.
 
 ## Safety property
 
-The tier-0 never guesses: below its confidence threshold it abstains and
-forwards. On the benchmark its false-positive rate was 0.0 — a wrong
-answer from SpiderLily is a wrong answer it refused to give.
+The tier-0 is built to abstain: below its confidence threshold it forwards
+instead of guessing. On the public support benchmark that kept wrong answers
+to 1.7% (11/660 wrong-rule hits) while 6.7% escalated; on the registry
+benchmark (`packs/api-registry/`) it had 0 wrong-rule hits and 30/30 bait
+queries abstained (0.0% false positives, measured with explicit
+`expect_escalate` bait cases).

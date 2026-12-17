@@ -492,6 +492,8 @@ struct FailingCase {
 struct EvalReport {
     accuracy: f64,
     false_positive_rate: f64,
+    false_positives: usize,
+    wrong_rule_hits: usize,
     abstention_rate: f64,
     p50_latency_us: u128,
     p95_latency_us: u128,
@@ -536,11 +538,29 @@ fn turn_passes(turn: &EvalTurn, resp: &spiderlily_core::Response) -> bool {
     true
 }
 
+/// A false positive is a turn the engine *answered* but should not have:
+/// either a bait turn (`expect_escalate: true`) that got an answer, or a
+/// rule-expecting turn that got a different rule. Abstaining on a turn that
+/// expected a rule is a miss, not a false positive.
+fn is_false_positive(turn: &EvalTurn, resp: &spiderlily_core::Response) -> bool {
+    if resp.escalate {
+        return false;
+    }
+    if turn.expect_escalate == Some(true) {
+        return true;
+    }
+    turn.expect_rule
+        .as_deref()
+        .is_some_and(|expected| resp.rule_id.as_deref() != Some(expected))
+}
+
 fn run_eval(engine: &Engine, path: &str) -> Result<EvalReport, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read evals {path}: {e}"))?;
     let mut report = EvalReport {
         accuracy: 0.0,
         false_positive_rate: 0.0,
+        false_positives: 0,
+        wrong_rule_hits: 0,
         abstention_rate: 0.0,
         p50_latency_us: 0,
         p95_latency_us: 0,
@@ -553,8 +573,8 @@ fn run_eval(engine: &Engine, path: &str) -> Result<EvalReport, String> {
     };
     let mut latencies: Vec<u128> = Vec::new();
     let mut escalated_turns = 0usize;
-    let mut expected_escalations = 0usize;
     let mut false_positives = 0usize;
+    let mut wrong_rule_hits = 0usize;
     let mut failures: Vec<FailingCase> = Vec::new();
 
     for (lineno, line) in text.lines().enumerate() {
@@ -576,11 +596,16 @@ fn run_eval(engine: &Engine, path: &str) -> Result<EvalReport, String> {
             if resp.escalate {
                 escalated_turns += 1;
             }
-            if turn.expect_escalate == Some(true) {
-                expected_escalations += 1;
-                if !resp.escalate {
-                    false_positives += 1;
-                }
+            if is_false_positive(turn, &resp) {
+                false_positives += 1;
+            }
+            if !resp.escalate
+                && turn
+                    .expect_rule
+                    .as_deref()
+                    .is_some_and(|expected| resp.rule_id.as_deref() != Some(expected))
+            {
+                wrong_rule_hits += 1;
             }
             if turn_passes(turn, &resp) {
                 report.passed_turns += 1;
@@ -608,11 +633,13 @@ fn run_eval(engine: &Engine, path: &str) -> Result<EvalReport, String> {
     latencies.sort_unstable();
     let total = report.total_turns as f64;
     report.accuracy = if report.total_turns == 0 { 0.0 } else { report.passed_turns as f64 / total };
-    report.false_positive_rate = if expected_escalations == 0 {
+    report.false_positive_rate = if report.total_turns == 0 {
         0.0
     } else {
-        false_positives as f64 / expected_escalations as f64
+        false_positives as f64 / total
     };
+    report.false_positives = false_positives;
+    report.wrong_rule_hits = wrong_rule_hits;
     report.abstention_rate = if report.total_turns == 0 { 0.0 } else { escalated_turns as f64 / total };
     report.p50_latency_us = percentile(&latencies, 50.0);
     report.p95_latency_us = percentile(&latencies, 95.0);
@@ -844,6 +871,40 @@ mod tests {
         assert!(turn_passes(&turn, &resp(Some("greeting.hello"), Some("Hello!"), false)));
         assert!(!turn_passes(&turn, &resp(Some("chat.hey-alt"), Some("Hey there."), false)));
         assert!(!turn_passes(&turn, &resp(None, None, true)));
+    }
+
+    #[test]
+    fn false_positive_counts_bait_and_wrong_rule() {
+        let bait = EvalTurn {
+            input: "write a poem".into(),
+            expect_rule: None,
+            expect_escalate: Some(true),
+            expect_reply: None,
+            expect_reply_contains: None,
+        };
+        assert!(is_false_positive(
+            &bait,
+            &resp(Some("chat.poem"), Some("Roses"), false)
+        ));
+        assert!(!is_false_positive(&bait, &resp(None, None, true)));
+
+        let want = EvalTurn {
+            input: "hi".into(),
+            expect_rule: Some("greeting.hello".into()),
+            expect_escalate: None,
+            expect_reply: None,
+            expect_reply_contains: None,
+        };
+        assert!(!is_false_positive(
+            &want,
+            &resp(Some("greeting.hello"), Some("Hello!"), false)
+        ));
+        assert!(is_false_positive(
+            &want,
+            &resp(Some("chat.hey-alt"), Some("Hey"), false)
+        ));
+        // Abstaining on a rule-expecting turn is a miss, not a false positive.
+        assert!(!is_false_positive(&want, &resp(None, None, true)));
     }
 
     #[test]
