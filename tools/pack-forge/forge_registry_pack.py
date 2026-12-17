@@ -46,6 +46,22 @@ def slug(text: str) -> str:
     return s or "x"
 
 
+def make_rule(rule_id: str, domain: str, topic: str, name_terms: list,
+              term: str, avoid: list, reply: str) -> dict:
+    """Shared rule assembler: all_of [name-terms AND term], avoid, one reply."""
+    return {
+        "id": rule_id,
+        "domain": domain,
+        "priority": 5,
+        "topic": topic,
+        "triggers": {
+            "all_of": [name_terms, [term]],
+            "avoid": [a for a in avoid if a not in name_terms][:12],
+        },
+        "responses": [reply],
+    }
+
+
 def forge_rule(api: dict, intent: str, term: str, sibling_avoids: list) -> dict:
     name = api["name"]
     name_terms = api["name_folded"].split()
@@ -53,17 +69,9 @@ def forge_rule(api: dict, intent: str, term: str, sibling_avoids: list) -> dict:
     reply = reply_tpl.format(
         name=name, auth=api["auth"], url=api["url"], desc=api["desc"], cors=api["cors"],
     )
-    return {
-        "id": f"apis.{slug(intent)}.{slug(term)}.{slug(api['name_folded'])}",
-        "domain": "apis",
-        "priority": 5,
-        "topic": slug(api["cat"]),
-        "triggers": {
-            "all_of": [name_terms, [term]],
-            "avoid": [a for a in sibling_avoids if a not in name_terms][:12],
-        },
-        "responses": [reply],
-    }
+    return make_rule(
+        f"apis.{slug(intent)}.{slug(term)}.{slug(api['name_folded'])}",
+        "apis", slug(api["cat"]), name_terms, term, sibling_avoids, reply)
 
 
 def intents_for(api: dict) -> list:
