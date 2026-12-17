@@ -1,0 +1,11 @@
+{
+ "page": "index.html",
+ "url": null,
+ "root": null,
+ "kind": "software",
+ "category": "deterministic tier-0 for support chatbots",
+ "primary": "Run the quickstart",
+ "rounds": 3,
+ "start": "2026-12-17T05:38:04.175Z",
+ "by": "gate.mjs --start"
+}

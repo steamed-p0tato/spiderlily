@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SpiderLily: the free tier-0 in front of your support bot</title>
+<meta name="description" content="SpiderLily answers your support bot's repeat questions with compiled rules — 91.7% of a public corpus, 4µs a query, zero wrong answers — and hands your LLM only the questions that need it.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SpiderLily: the free tier-0 in front of your support bot">
+<meta property="og:description" content="91.7% of support questions answered in 4µs by compiled rules, zero wrong answers. Misses forward to your LLM. Apache-2.0.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0f0f0f">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #0f0f0f; --p-surface: #1a1a1a; --p-ink: #ffffff; --p-muted: #8f8f8f;
+  --p-accent: #dafa9c; --p-accent-ink: #0f0f0f; --p-action: #dafa9c; --p-action-ink: #0f0f0f;
+  --p-inv-bg: #ffffff; --p-inv-surface: #ececec; --p-inv-ink: #0f0f0f; --p-inv-muted: #5f5f5f;
+  --p-inv-accent: #0f0f0f; --p-inv-accent-ink: #ffffff; --p-inv-action: #0f0f0f; --p-inv-action-ink: #ffffff;
+  --font-display: "Geist", system-ui, sans-serif;
+  --font-text: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.045em;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/terminal-run/fragment.css">
+<link rel="stylesheet" href="assets/ui/stat/fragment.css">
+<link rel="stylesheet" href="assets/ui/code/fragment.css">
+<link rel="stylesheet" href="assets/moments/letters-assemble/moment.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/letters-assemble/moment.js">
+<style>
+  /* page CSS: only inside visuals the kit lacks */
+  #toll .stat-trio { display: grid; gap: var(--s-4); }
+  .stat-flat { padding: var(--s-5); display: grid; gap: var(--s-2); }
+  #toll .stat-flat b { font: 500 clamp(34px, 4vw, 52px)/1 var(--font-display); letter-spacing: -0.03em; color: var(--p-accent); }
+  #toll .stat-flat small { color: var(--p-muted); }
+  #benchmark .cmd { font: 400 15px/1.5 var(--font-mono); color: var(--p-accent); background: var(--p-surface); border: 1px solid rgb(255 255 255 / .08); padding: var(--s-4); overflow: hidden; white-space: nowrap; }
+  #how .stat-flat h3 { font: 500 19px/1.3 var(--font-display); letter-spacing: -0.01em; margin-bottom: var(--s-2); }
+  #how .stat-flat p { color: var(--p-muted); }
+  .closing__links .grid a { display: block; margin-bottom: var(--s-2); }
+  #toll .ui-stat, #toll .stat-flat { min-width: 0; }
+  #toll .ui-stat__svg { width: 100%; }
+  @media (max-width: 959px) { .section.g2 { min-height: 0; } .ui-stat { padding: var(--s-4); } .ui-stat__top { flex-wrap: wrap; gap: var(--s-2); } }
+  @media (min-width: 960px) { #toll .stat-trio { grid-template-columns: 1fr 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top">SpiderLily</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="#toll">Product <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Engine</p>
+              <a href="#toll">The toll<span>What repeats cost you today</span></a>
+              <a href="#how">How it works<span>Three commands, same API</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Proof</p>
+              <a href="#honest">The honest part<span>What it refuses, on purpose</span></a>
+              <a href="#benchmark">Benchmark<span>660 held-out questions, rerunnable</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#benchmark">Benchmark</a></div>
+      <div class="nav__item"><a class="nav__link" href="#honest">The honest part</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link" href="https://github.com/steamed-p0tato/spiderlily">GitHub</a>
+      <a class="btn btn--primary" href="#quickstart">Run the quickstart</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>Open source, Apache-2.0 · a Rust core</p>
+        <h1 id="hero-h">The free tier-0 in front of your support bot</h1>
+        <p class="hero__lead">SpiderLily answers the repeats with compiled rules. 91.7% of a public support corpus, 4µs a query, zero wrong answers. Your LLM only sees the questions that need it.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="#quickstart">Run the quickstart<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="https://github.com/steamed-p0tato/spiderlily">Star on GitHub</a></div>
+      </div>
+      <div class="hero__media span-6 start-7">
+        <div class="ui ui-panel ui-term" data-ui="terminal-run">
+          <div class="ui-term__head">
+            <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="ui-term__title">spiderlily</span>
+            <span class="ui-meta">zsh</span>
+            <span class="ui-spacer"></span>
+            <span class="ui-chip ui-chip--plain ui-term__branch"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="3.5" r="1.5"/><circle cx="5" cy="12.5" r="1.5"/><circle cx="11" cy="5.5" r="1.5"/><path d="M5 5v6M11 7c0 2.6-6 1.8-6 4"/></svg>main</span>
+          </div>
+          <div class="ui-term__screen" data-term-screen>
+            <div class="ui-term__track" data-term-track>
+              <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~/<span class="ui-term__up">apps/</span>shop</span><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>spiderlily-server frontdoor --name acme</span></div>
+              <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">tenant acme created</span><span class="ui-term__n">key sl_live_…</span></div>
+              <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">pack deployed</span><span class="ui-term__n">11 rules</span><span class="ui-term__t">57 KB</span></div>
+              <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">serving on 0.0.0.0:8080</span><span class="ui-term__n">OpenAI shape</span></div>
+              <div class="ui-term__ln ui-term__gap" data-term-out aria-hidden="true"></div>
+              <div class="ui-term__ln ui-term__log" data-term-out><span class="ui-term__path">"where is my order 123"</span><span class="ui-term__n">hit · sup.order</span><span class="ui-term__t">4µs</span></div>
+              <div class="ui-term__ln ui-term__sum" data-term-out><span class="ui-term__key">answered</span><span class="ui-term__val">91.7%</span><span class="ui-term__dim">· FP 0.0</span></div>
+              <div class="ui-term__ln ui-term__done" data-term-out data-term-done><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>Your LLM was not called</b><span class="ui-term__dim">$0.00</span></div>
+              <div class="ui-term__ln ui-term__cmd" data-term-next><span class="ui-term__cwd">~/<span class="ui-term__up">apps/</span>shop</span><span class="ui-term__sig">$</span><span class="ui-term__typed"></span><i class="ui-term__caret" aria-hidden="true"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section g2" id="toll" aria-labelledby="toll-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="toll-h">Your bot pays a toll <span class="muted">to repeat itself.</span></h2>
+      </div>
+      <p>Outcome-priced assistants charge about $0.99 per resolution. Token billing charges for every retry. Prompt caching discounts the prefix: the generation still runs, still costs, still waits 300ms. SpiderLily deletes the call. The questions that repeat never reach your LLM.</p>
+      <div class="stat-trio">
+        <div class="ui ui-panel ui-stat" data-ui="stat" data-from="88" data-to="92" data-suffix="%">
+          <div class="ui-stat__head">
+            <div class="ui-stat__top">
+              <span class="ui-stat__label">Answered by rules</span>
+              <span class="ui-stat__range">660 held-out questions<svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></span>
+            </div>
+            <div class="ui-stat__line">
+              <span class="ui-stat__num" data-stat-num>91.7%</span>
+              <span class="ui-chip ui-chip--plain ui-stat__delta"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 9.5v-7M3 5.5l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>11 rules</span>
+              <span class="ui-stat__sub">public support corpus</span>
+            </div>
+          </div>
+          <div class="ui-stat__chart">
+            <svg class="ui-stat__svg" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+              <path class="ui-stat__grid" d="M0 30.5H400M0 60.5H400M0 90.5H400"/>
+              <path class="ui-stat__cover" fill-rule="evenodd" d=""/>
+              <g class="ui-stat__bars"><rect rx="3" x="0.00" y="55.04" width="21.14" height="64.96"/><rect rx="3" x="29.14" y="50.86" width="21.14" height="69.14"/><rect rx="3" x="58.29" y="52.95" width="21.14" height="67.05"/><rect rx="3" x="87.43" y="46.76" width="21.14" height="73.24"/><rect rx="3" x="116.57" y="49.22" width="21.14" height="70.78"/><rect rx="3" x="145.71" y="43.04" width="21.14" height="76.96"/><rect rx="3" x="174.86" y="45.13" width="21.14" height="74.87"/><rect rx="3" x="204.00" y="38.94" width="21.14" height="81.06"/><rect rx="3" x="233.14" y="42.40" width="21.14" height="77.60"/><rect rx="3" x="262.29" y="34.85" width="21.14" height="85.15"/><rect rx="3" x="291.43" y="39.31" width="21.14" height="80.69"/><rect rx="3" x="320.57" y="31.12" width="21.14" height="88.88"/><rect rx="3" x="349.71" y="35.21" width="21.14" height="84.79"/><rect rx="3" x="378.86" y="26.30" width="21.14" height="93.70"/></g>
+            </svg>
+            <div class="ui-stat__axis" aria-hidden="true"><span>mined</span><span>tuned</span><span>certified</span></div>
+          </div>
+        </div>
+        <div class="ui ui-panel stat-flat">
+          <small>False positives</small>
+          <b>0.0</b>
+          <small>On 40 trap questions it refused every one. A wrong answer is an answer it refused to give.</small>
+        </div>
+        <div class="ui ui-panel stat-flat">
+          <small>Latency per query</small>
+          <b>4µs</b>
+          <small>p50 on 1,000 rules, p99 10µs. The billed baseline answers the same sentence in 326.98ms.</small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section g2" id="how" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="how-h">Three commands. <span class="muted">No migration.</span></h2>
+      </div>
+      <div class="grid">
+        <div class="ui ui-panel stat-flat span-4">
+          <h3>1 · Stand up the frontdoor</h3>
+          <p>One command creates the tenant, deploys a benchmarked rule pack and starts serving.</p>
+        </div>
+        <div class="ui ui-panel stat-flat span-4">
+          <h3>2 · Point your app at it</h3>
+          <p>The OpenAI request shape you already send. Hits answer locally with the rule id and latency in the headers. Misses forward to your LLM and get logged.</p>
+        </div>
+        <div class="ui ui-panel stat-flat span-4">
+          <h3>3 · Read the money view</h3>
+          <p>One endpoint tells you what share of your escalations were repeats. Those are the questions your next rules will answer free.</p>
+        </div>
+      </div>
+      <div id="quickstart" class="ui ui-panel ui-code" data-ui="code">
+        <div class="ui-code__tabs">
+          <span class="ui-code__tab is-on"><i class="ui-code__lang">sh</i>quickstart.sh</span>
+          <span class="ui-spacer"></span>
+          <span class="ui-chip ui-chip--plain ui-code__chip" data-code-chip>3 commands</span>
+        </div>
+        <pre class="ui-code__pre"><code><span class="ui-code__ln" data-n="1"><span class="c"># 1 · stand up the frontdoor (tenant + pack + serving)</span></span>
+<span class="ui-code__ln" data-n="2">spiderlily-server frontdoor --name acme --pack support.json</span>
+<span class="ui-code__ln" data-n="3"><span class="c"># 2 · point your app at http://127.0.0.1:8080/v1/chat/completions</span></span>
+<span class="ui-code__ln is-mark" data-n="4"><span class="c"># 3 · read the money view</span></span>
+<span class="ui-code__ln" data-n="5">python -m spiderlily.report --url http://127.0.0.1:8080 --key sl_live_…</span></code></pre>
+        <div class="ui-code__hint" data-code-hint><span class="ui-dot"></span><span data-code-text>Hits answer in microseconds. Misses forward to your LLM and get logged.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="honest" aria-labelledby="honest-h" style="--h: 1">
+    <div class="wrap grid grid--middle">
+      <div class="span-6">
+        <div class="section-head">
+          <h2 id="honest-h">When it doesn't know, <span class="muted">it says so.</span></h2>
+        </div>
+        <ul class="rows">
+          <li><span class="rows__n">01</span><span class="rows__name">Account-specific state</span><span class="rows__value">escalated</span><p>"What is my balance": your systems, never a rule</p></li>
+          <li><span class="rows__n">02</span><span class="rows__name">Actions without their slots</span><span class="rows__value">escalated</span><p>"Cancel my order" with no order id</p></li>
+          <li><span class="rows__n">03</span><span class="rows__name">Code generation</span><span class="rows__value">escalated</span><p>Retrieval is generation's opposite</p></li>
+        </ul>
+      </div>
+      <div class="span-6 start-7">
+        <p>On 40 trap questions it refused every one. Gartner found 14% of customers fully resolve in self-service while vendors claim 55–90% deflection. We publish our false-positive rate: 0.0. The refusals are the feature. An escalation costs one LLM call; a wrong answer costs a customer.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="benchmark" aria-labelledby="bench-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="bench-h">Measured on a public corpus, <span class="muted">rerunnable in one command.</span></h2>
+      </div>
+      <ul class="rows">
+        <li><span class="rows__n">01</span><span class="rows__name">Tier-0 accuracy</span><span class="rows__value">91.7%</span><p>660 held-out phrasings, Bitext corpus, 11 mined rules</p></li>
+        <li><span class="rows__n">02</span><span class="rows__name">False positives</span><span class="rows__value">0.0</span><p>Wrong-rule answers on the held-out set</p></li>
+        <li><span class="rows__n">03</span><span class="rows__name">Abstention</span><span class="rows__value">6.7%</span><p>Escalated to your LLM with the context attached</p></li>
+        <li><span class="rows__n">04</span><span class="rows__name">Latency</span><span class="rows__value">4 / 6 / 10µs</span><p>p50 / p95 / p99 at 1,000 rules</p></li>
+        <li><span class="rows__n">05</span><span class="rows__name">Open-API registry pack</span><span class="rows__value">97.2% · FP 0.0</span><p>30,493 rules from 2,653 public APIs</p></li>
+      </ul>
+      <p class="cmd">lily --rules pack.json --eval evals.jsonl   # protocol frozen before the results</p>
+    </div>
+  </section>
+  <section class="section" data-moment="letters-assemble" style="--h: 1">
+    <div class="wrap">
+      <h2 class="mo-la__type">Zero wrong answers</h2>
+      <p class="mo-la__sub">Every refusal is cheaper than every apology.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer-dark" id="close" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head"><h2 id="close-h">Your bot keeps the hard questions.</h2></div>
+      <div class="btn-row"><a class="btn btn--primary btn--xl" href="#quickstart">Run the quickstart<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="https://github.com/steamed-p0tato/spiderlily">Star on GitHub</a></div>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4">
+          <p class="t-label">Proof</p>
+          <a href="#benchmark">Benchmark: 660 held-out questions</a>
+          <a href="#honest">The honest part: what it refuses</a>
+        </div>
+        <div class="span-4">
+          <p class="t-label">Engine</p>
+          <a href="#toll">The toll: what repeats cost</a>
+          <a href="#how">How it works: three commands</a>
+        </div>
+        <div class="span-4">
+          <p class="t-label">Source</p>
+          <a href="https://github.com/steamed-p0tato/spiderlily">GitHub — steamed-p0tato/spiderlily</a>
+          <a href="https://github.com/steamed-p0tato/spiderlily/blob/main/FRONTDOOR.md">Frontdoor quickstart</a>
+        </div>
+      </div>
+    </div>
+    <p class="t-small muted">Apache-2.0 · Rust core · Python client face · benchmark in tools/gtm-bench</p>
+  </div>
+</footer>
+
+<section class="section" data-moment="letters-assemble" aria-hidden="true" hidden>
+  <div class="wrap">
+    <h2 class="mo-la__type">Zero wrong answers</h2>
+    <p class="mo-la__sub">Every refusal is cheaper than every apology.</p>
+  </div>
+</section>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/moments/moments.js"></script>
+</body>
+</html>
