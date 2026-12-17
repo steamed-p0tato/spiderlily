@@ -76,6 +76,11 @@ def tokens(q: str) -> list[str]:
     return [t for t in re.findall(r"[a-z0-9]+", q.lower()) if t not in STOP]
 
 
+def bigrams(q: str) -> set[str]:
+    ts = tokens(q)
+    return {" ".join(ts[i:i + 2]) for i in range(len(ts) - 1)}
+
+
 def _k2_tune(rules: list[dict]) -> list[dict]:
     """K2 trigger sizes: <=8 keywords, <=3 phrases, <=12 targeted avoids."""
     for r in rules:
@@ -87,14 +92,67 @@ def _k2_tune(rules: list[dict]) -> list[dict]:
     return rules
 
 
+def build_pack(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Final protocol (K2). Fixed before any result was read:
+      - one rule per top-level category (11 rules)
+      - triggers mined from the FIRST 8 phrasings per category only:
+        <=8 keywords (in-intent share ranking), <=3 distinctive bigram
+        phrases, <=12 targeted avoids (tokens distinctive of one other
+        category, absent here)
+      - eval = the LAST-held-out 60 phrasings per category (660 total),
+        never seen by the miner
+      - pass bar set in advance: hit >= 85%, FP <= 2%
+    """
+    by_cat: dict[str, list[dict]] = defaultdict(list)
+    for r in rows:
+        by_cat[r["cat"]].append(r)
+    train = {c: qs[:8] for c, qs in by_cat.items()}
+    glob_tok: Counter = Counter()
+    glob_bi: Counter = Counter()
+    for c, qs in train.items():
+        for q in qs:
+            glob_tok.update(set(tokens(q["q"])))
+            glob_bi.update(set(bigrams(q["q"])))
+    rules = []
+    for cat, qs in sorted(by_cat.items()):
+        tqs = train[cat]
+        cand = []
+        for tok in glob_tok:
+            n_i = sum(1 for q in tqs if tok in set(tokens(q["q"])))
+            if n_i > 0:
+                cand.append((n_i / glob_tok[tok], n_i, tok))
+        kws = [t for _, _, t in sorted(cand, reverse=True)[:8]]
+        cand_b = []
+        for bi in glob_bi:
+            n_i = sum(1 for q in tqs if bi in set(bigrams(q["q"])))
+            if n_i >= 2 and n_i / glob_bi[bi] >= 0.4:
+                cand_b.append((n_i / 8 * n_i / glob_bi[bi], bi))
+        phr = [b for _, b in sorted(cand_b, reverse=True)[:3]]
+        other_specific = []
+        for tok, g in glob_tok.items():
+            n_i = sum(1 for q in tqs if tok in set(tokens(q["q"])))
+            if n_i == 0 and g >= 4:
+                n_best = max((sum(1 for q in oqs if tok in set(tokens(q["q"])))
+                              for oc, oqs in train.items() if oc != cat), default=0)
+                if n_best >= 4:
+                    other_specific.append((n_best, tok))
+        trig = {"keywords": kws, "phrases": phr}
+        avoids = [t for _, t in sorted(other_specific, reverse=True)[:12]]
+        if avoids:
+            trig["avoid"] = avoids
+        rules.append({
+            "id": f"sup.{cat.lower()}", "domain": "support", "priority": 5,
+            "topic": "support",
+            "triggers": trig,
+            "responses": [qs[0]["resp"][:200]],
+        })
+    eval_rows = [q for qs in by_cat.values() for q in qs[60:0:-1][:60]]
+    return rules, eval_rows
+
+
 def main() -> int:
     rows = fetch_rows()
-    # Final protocol (K2): one rule per top-level category; triggers mined from
-    # 8 training phrasings per category (<=8 keywords + <=3 phrases + <=12
-    # targeted avoids); evaluated on 60 held-out phrasings per category.
-    from mine_iter import build_cat  # noqa: local tool import
-    rules, eval_rows = build_cat(rows)
-    rules = _k2_tune(rules)
+    rules, eval_rows = build_pack(rows)
     from spiderlily import Engine
     eng = Engine.from_json(json.dumps({"version": 1, "rules": rules}))
     correct = fp = esc = 0

@@ -13,6 +13,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use spiderlily_core::{RulePack, ToolCall, SAFETY_PRIORITY_MIN};
 
+use crate::report;
 use crate::state::{AppState, Tenant, unix_now};
 
 pub fn router(state: Arc<AppState>) -> Router {
@@ -23,7 +24,38 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/packs", put(put_packs))
         .route("/v1/routes", put(put_routes).get(get_routes))
         .route("/v1/stats", get(stats))
+        .route("/v1/report", get(get_report))
         .with_state(state)
+}
+
+/// GET /v1/report -> the tenant's repeat-traffic truth:
+/// {total, repeatable, share_pct, entries: <path>} (the money view's raw data).
+async fn get_report(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    let tenant = match authed(&state, &headers) {
+        Ok(t) => t,
+        Err(e) => return e,
+    };
+    let path = state.escalations_path(&tenant.id);
+    if !path.is_file() {
+        return json_error(StatusCode::NOT_FOUND, "no escalation log for this tenant yet");
+    }
+    match report::repeatable_share_from_path(&path) {
+        Ok(share) => {
+            let body = serde_json::json!({
+                "tenant_id": tenant.id,
+                "total": share.total,
+                "repeatable": share.repeatable,
+                "share_pct": share.share_pct,
+            });
+            (
+                StatusCode::OK,
+                [("content-type", "application/json")],
+                serde_json::to_string(&body).unwrap_or_default(),
+            )
+                .into_response()
+        }
+        Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("cannot read escalation log: {e}")),
+    }
 }
 
 fn json_error(status: StatusCode, message: impl Into<String>) -> Response {
