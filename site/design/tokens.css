@@ -60,6 +60,14 @@
   /* elevation — offset + blur only, never halos */
   --shadow-panel: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px rgb(0 0 0 / .35);
 
+  /* kit-facing aliases (design-taste-frontend reads these names) */
+  --p-accent: var(--c-det); --p-accent-ink: var(--c-det-ink);
+  --p-action: var(--c-det); --p-action-ink: var(--c-det-ink);
+  --p-inv-bg: #ffffff; --p-inv-surface: #ececec; --p-inv-ink: #0f0f0f;
+  --p-inv-muted: #5f5f5f; --p-inv-accent: #0f0f0f; --p-inv-accent-ink: #ffffff;
+  --p-inv-action: #0f0f0f; --p-inv-action-ink: #ffffff;
+  --p-yellow: var(--c-model); --p-red: var(--c-refuse);
+
   /* focus + browser surfaces (the "built, not assembled" layer) */
   --focus-ring: 0 0 0 1.5px var(--c-det);
   --focus-offset: 2px;

@@ -1,0 +1,137 @@
+/* gen-ui.js — the SpiderLily console: renderer + state machine.
+   Timings mirror site/design/machine.json (duplicated here because file://
+   pages cannot fetch JSON; when served over HTTP the machine file wins).
+   Data: fetch('/v1/demo') when live, else window.UI_PACK_FIXTURE.
+   Every transition fires the console_state beacon (silently no-op on file://). */
+(function () {
+  "use strict";
+  const T = { EXIT: 120, STAGGER: 40, SLIDE: 160, SCAN: 120, HOLD: 2500 };
+  const TONE = { det: "RULE", model: "MODEL", refuse: "REFUSED" };
+  /* layout.js recomposes the DOM after load — never cache elements, resolve at use */
+  const $ = id => document.getElementById(id);
+  const stage = () => $("gu-stage");
+  const input = () => $("gu-input");
+  const form = () => $("gu-dock");
+  const railBody = () => $("gu-artifact-body");
+  const railToggle = () => $("gu-artifact-toggle");
+  let ledgerRows = [];
+
+  function beacon(e, meta) {
+    try { navigator.sendBeacon("/v1/event", JSON.stringify({ e, t: Date.now(), meta: meta || {} })); } catch (_) {}
+  }
+  function setState(word, tone) {
+    const w = $("gu-word"); if (!w) return;
+    w.textContent = word;
+    w.className = "gu-strip__word gu-word--" + tone;
+    const st = stage(); if (st) st.dataset.state = word;
+    beacon("console_state", { to: word });
+  }
+  function fmtLatency(r) {
+    return r.latency_us != null ? (r.latency_us + "µs") : (r.latency_ms + "ms");
+  }
+  function ledgerPush(r) {
+    try {
+      const tone = r.tone === "model" ? "model" : r.tone === "refuse" ? "refuse" : "det";
+      ledgerRows.push({ text: fmtLatency(r) + " · " + r.id.replace(/^ui\./, ""), tone });
+      if (ledgerRows.length > 3) ledgerRows.shift();
+      const led = $("gu-ledger") || $("gu-led");
+      if (led) led.innerHTML = ledgerRows.map(row =>
+        '<span class="gu-led__row gu-led__row--' + row.tone + '">' + row.text + "</span>").join("");
+    } catch (e) { window.__gu_err = String(e && e.stack || e); }
+  }
+  /* ---- component renderer: tree -> DOM (classes from design/components.css) ---- */
+  function render(node, slots, index) {
+    const el = document.createElement("div");
+    el.className = "gu-" + node.t.toLowerCase();
+    el.style.setProperty("--i", index || 0);
+    const p = node.props || {};
+    if (p.title) { const h = document.createElement("div"); h.className = "gu-card__title"; h.textContent = p.title; el.appendChild(h); }
+    if (p.meta) { const m = document.createElement("div"); m.className = "gu-card__meta"; m.textContent = p.meta; el.appendChild(m); }
+    if (p.badge) el.appendChild(badge(p.badge));
+    if (node.t === "StatusBadge") { el.classList.add("gu-badge", "gu-badge--" + (p.tone || "quiet")); el.textContent = p.label; return el; }
+    if (node.t === "Input") { el.classList.add("gu-field");
+      const l = document.createElement("label"); l.className = "gu-field__label"; l.textContent = p.label; l.htmlFor = "gu-fi";
+      const i = document.createElement("input"); i.className = "gu-input"; i.id = "gu-fi"; i.placeholder = p.placeholder || "";
+      el.appendChild(l); el.appendChild(i); return el; }
+    if (node.t === "Button") { const b = document.createElement("button");
+      b.className = "gu-btn" + (p.variant === "ghost" ? " gu-btn--ghost" : "");
+      b.textContent = p.label; b.addEventListener("click", () => { b.classList.add("gu-btn--busy"); setTimeout(() => submit(p.action), 600); });
+      return b; }
+    if (node.t === "Table") { el.classList.remove("gu-card"); const tb = document.createElement("table"); tb.className = "gu-table";
+      tb.innerHTML = "<thead><tr>" + p.head.map(h => "<th>" + h + "</th>").join("") + "</tr></thead><tbody>" +
+        p.rows.map(r => "<tr>" + r.map((c, i2) => "<td" + (i2 > 0 ? ' class="n"' : "") + ">" + c + "</td>").join("") + "</tr>").join("") + "</tbody>";
+      el.appendChild(tb); return el; }
+    if (node.t === "Chart") { el.classList.remove("gu-card"); el.classList.add("gu-chart");
+      const max = Math.max.apply(null, p.data);
+      const svg = '<svg class="gu-chart__svg" viewBox="0 0 300 120" preserveAspectRatio="none">' +
+        p.data.map((v, i2) => { const h = (v / max) * 100, x = i2 * 50 + 5;
+          return '<rect class="gu-chart__bar" x="' + x + '" y="' + (120 - h) + '" width="36" height="' + h + '" rx="1"></rect>'; }).join("") + "</svg>";
+      el.insertAdjacentHTML("beforeend", svg); return el; }
+    if (node.t === "Picker") { el.classList.remove("gu-card"); el.classList.add("gu-picker");
+      (p.options || []).forEach((o, i2) => { const row = document.createElement("div");
+        row.className = "gu-picker__row"; row.setAttribute("role", "radio"); row.setAttribute("aria-checked", i2 === 0 ? "true" : "false");
+        row.tabIndex = 0;
+        row.innerHTML = '<span class="gu-badge gu-badge--quiet">' + (slots.order_id && i2 === 0 && slots.order_id !== "1234" ? slots.order_id : o.label.split(" ")[0]) + "</span><span>" + o.label.replace(/^\S+\s/, "") + (o.note ? ' <small class="gu-card__meta">— ' + o.note + "</small>" : "") + "</span>";
+        row.addEventListener("click", () => { el.querySelectorAll(".gu-picker__row").forEach(r2 => r2.setAttribute("aria-checked", "false")); row.setAttribute("aria-checked", "true"); });
+        el.appendChild(row); });
+      return el; }
+    (node.children || []).forEach((c, i2) => el.appendChild(render(c, slots, i2 + 1)));
+    return el;
+  }
+  function badge(p) { const b = document.createElement("span"); b.className = "gu-badge gu-badge--" + (p.tone || "quiet"); b.textContent = p.label; return b; }
+  function showArtifact(tree) { railBody.textContent = JSON.stringify(tree, null, 2); }
+
+  /* ---- the state machine (site/design/machine.json) ---- */
+  function resolve(query) {
+    const pack = window.UI_PACK_FIXTURE;
+    for (const r of pack.rules) if (r.match.test(query)) return r;
+    return pack.fallback;
+  }
+  function enter(r, query) {
+    const slots = typeof r.slots === "function" ? r.slots(query) : (r.slots || {});
+    const ui = typeof r.ui === "function" ? r.ui(Object.assign({ query }, slots)) : r.ui;
+    const arrive = () => {
+      setState(TONE[r.tone], r.tone === "model" ? "model" : r.tone === "refuse" ? "refuse" : "det");
+      const st = stage(); if (!st) return;
+      const old = st.querySelector(".gu-tree, .gu-empty");
+      if (old) { old.style.transition = "opacity " + T.EXIT + "ms ease-out, transform " + T.EXIT + "ms ease-out";
+        old.style.opacity = "0"; old.style.transform = "translateY(8px)"; }
+      setTimeout(() => {
+        const tree = document.createElement("div"); tree.className = "gu-tree";
+        tree.appendChild(render(ui.tree, slots, 0));
+        if (old) old.replaceWith(tree); else st.appendChild(tree);
+        showArtifact(ui.tree);
+        ledgerPush(r);
+      }, T.EXIT);
+    };
+    if (r.tone === "model") { setState("MODEL", "model"); setTimeout(arrive, r.latency_ms || 900); }
+    else arrive();
+  }
+  function submit(q) {
+    q = (q || "").trim();
+    if (!q) return;
+    input().value = q; form().dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+  }
+  /* delegation everywhere: layout.js recomposes the DOM and replaces nodes,
+     so listeners live on document, never on the nodes themselves */
+  document.addEventListener("submit", e => {
+    if (!e.target || e.target.id !== "gu-dock") return;
+    e.preventDefault();
+    const i = input();
+    const q = i.value.trim();
+    if (!q || stage().dataset.state === "ROUTING") return;
+    setState("ROUTING", "det");
+    i.setAttribute("readonly", "readonly");
+    setTimeout(() => { i.removeAttribute("readonly"); enter(resolve(q), q); }, T.SCAN);
+  });
+  document.addEventListener("click", e => {
+    const chip = e.target.closest(".gu-chip");
+    if (chip) { submit(chip.dataset.q); return; }
+    if (e.target.closest("#gu-artifact summary") || e.target.closest("#gu-artifact-toggle")) {
+      const d = $("gu-artifact");
+      requestAnimationFrame(() => { railToggle().textContent =
+        d.hasAttribute("open") ? "hide the artifact" : "show the artifact"; });
+    }
+  });
+  setState("IDLE", "quiet");
+})();
