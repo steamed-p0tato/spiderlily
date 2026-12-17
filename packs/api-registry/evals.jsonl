@@ -1,0 +1,260 @@
+{"id": "reg-1", "input": "does KNMI need an api key", "expect_rule": "apis.needs-key.key.knmi"}
+{"id": "reg-2", "input": "does Localbitcoins need an api key", "expect_rule": "apis.no-key.key.localbitcoins"}
+{"id": "reg-3", "input": "does ChartBytes need an api key", "expect_rule": "apis.no-key.key.chartbytes"}
+{"id": "reg-4", "input": "does Filesystem need an api key", "expect_rule": "apis.no-key.key.filesystem"}
+{"id": "reg-5", "input": "does HostDealRadar need an api key", "expect_rule": "apis.no-key.key.hostdealradar"}
+{"id": "reg-6", "input": "does Colorado Information Marketplace need an api key", "expect_rule": "apis.no-key.key.colorado-information-marketplace"}
+{"id": "reg-7", "input": "does Coinpaprika need an api key", "expect_rule": "apis.no-key.key.coinpaprika"}
+{"id": "reg-8", "input": "is an api key required for Gun Policy", "expect_rule": "apis.needs-key.key.gun-policy"}
+{"id": "reg-9", "input": "is an api key required for Systembolaget", "expect_rule": "apis.needs-key.key.systembolaget"}
+{"id": "reg-10", "input": "is an api key required for Favicondl", "expect_rule": "apis.no-key.key.favicondl"}
+{"id": "reg-11", "input": "is an api key required for Dictum", "expect_rule": "apis.no-key.key.dictum"}
+{"id": "reg-12", "input": "is an api key required for Czech National Bank", "expect_rule": "apis.no-key.key.czech-national-bank"}
+{"id": "reg-13", "input": "is an api key required for Quarantine", "expect_rule": "apis.no-key.key.quarantine"}
+{"id": "reg-14", "input": "is an api key required for Tenders in Ukraine", "expect_rule": "apis.no-key.key.tenders-in-ukraine"}
+{"id": "reg-15", "input": "is an api key required for MoviOdds", "expect_rule": "apis.no-key.key.moviodds"}
+{"id": "reg-16", "input": "is an api key required for Stranger Things Quotes", "expect_rule": "apis.no-key.key.stranger-things-quotes"}
+{"id": "reg-17", "input": "is an api key required for TransparentCars", "expect_rule": "apis.no-key.key.transparentcars"}
+{"id": "reg-18", "input": "is an api key required for TradingAIHub", "expect_rule": "apis.no-key.key.tradingaihub"}
+{"id": "reg-19", "input": "is an api key required for Raider", "expect_rule": "apis.no-key.key.raider"}
+{"id": "reg-20", "input": "is an api key required for Corporate Buzz Words", "expect_rule": "apis.no-key.key.corporate-buzz-words"}
+{"id": "reg-21", "input": "is an api key required for CoinLobster", "expect_rule": "apis.no-key.key.coinlobster"}
+{"id": "reg-22", "input": "is an api key required for UK Public Tenders by Trade", "expect_rule": "apis.no-key.key.uk-public-tenders-by-trade"}
+{"id": "reg-23", "input": "is an api key required for Keyvalue", "expect_rule": "apis.no-key.key.keyvalue"}
+{"id": "reg-24", "input": "do i have to sign up to use latest@", "expect_rule": "apis.no-key.sign-up.latest"}
+{"id": "reg-25", "input": "do i have to sign up to use Bugsnax", "expect_rule": "apis.no-key.sign-up.bugsnax"}
+{"id": "reg-26", "input": "do i have to sign up to use Meltema", "expect_rule": "apis.no-key.sign-up.meltema"}
+{"id": "reg-27", "input": "do i have to sign up to use QiuXiaoCe Football", "expect_rule": "apis.no-key.sign-up.qiuxiaoce-football"}
+{"id": "reg-28", "input": "do i have to sign up to use Best Temp Mail", "expect_rule": "apis.no-key.sign-up.best-temp-mail"}
+{"id": "reg-29", "input": "do i have to sign up to use FillerLists", "expect_rule": "apis.no-key.sign-up.fillerlists"}
+{"id": "reg-30", "input": "do i have to sign up to use Loripsum", "expect_rule": "apis.no-key.sign-up.loripsum"}
+{"id": "reg-31", "input": "do i have to sign up to use Classify", "expect_rule": "apis.no-key.sign-up.classify"}
+{"id": "reg-32", "input": "do i have to sign up to use Biriyani As A Service", "expect_rule": "apis.no-key.sign-up.biriyani-as-a-service"}
+{"id": "reg-33", "input": "do i have to sign up to use CountAPI", "expect_rule": "apis.no-key.sign-up.countapi"}
+{"id": "reg-34", "input": "do i have to sign up to use TacoFancy", "expect_rule": "apis.no-key.sign-up.tacofancy"}
+{"id": "reg-35", "input": "do i have to sign up to use ChartBytes", "expect_rule": "apis.no-key.sign-up.chartbytes"}
+{"id": "reg-36", "input": "do i have to sign up to use Presend", "expect_rule": "apis.no-key.sign-up.presend"}
+{"id": "reg-37", "input": "do i have to sign up to use Sunrise and Sunset", "expect_rule": "apis.no-key.sign-up.sunrise-and-sunset"}
+{"id": "reg-38", "input": "how do i authenticate icy.tools", "expect_rule": "apis.needs-key.authenticate.icy-tools"}
+{"id": "reg-39", "input": "how do i authenticate Shotstack", "expect_rule": "apis.needs-key.authenticate.shotstack"}
+{"id": "reg-40", "input": "how do i authenticate Feedbin", "expect_rule": "apis.needs-key.authenticate.feedbin"}
+{"id": "reg-41", "input": "how do i authenticate TieredTravel", "expect_rule": "apis.no-key.authenticate.tieredtravel"}
+{"id": "reg-42", "input": "how do i authenticate Strait of Hormuz Ship Monitor", "expect_rule": "apis.no-key.authenticate.strait-of-hormuz-ship-monitor"}
+{"id": "reg-43", "input": "how do i authenticate Fuck Off as a Service", "expect_rule": "apis.no-key.authenticate.fuck-off-as-a-service"}
+{"id": "reg-44", "input": "how do i authenticate FloorGuard", "expect_rule": "apis.no-key.authenticate.floorguard"}
+{"id": "reg-45", "input": "how do i authenticate LucyESL", "expect_rule": "apis.no-key.authenticate.lucyesl"}
+{"id": "reg-46", "input": "how do i authenticate Localbitcoins", "expect_rule": "apis.no-key.authenticate.localbitcoins"}
+{"id": "reg-47", "input": "how do i authenticate PunkAPI", "expect_rule": "apis.no-key.authenticate.punkapi"}
+{"id": "reg-48", "input": "how do i authenticate dead-drop", "expect_rule": "apis.no-key.authenticate.dead-drop"}
+{"id": "reg-49", "input": "how do i authenticate Mozilla http scanner", "expect_rule": "apis.no-key.authenticate.mozilla-http-scanner"}
+{"id": "reg-50", "input": "how do i authenticate DefiLlama", "expect_rule": "apis.no-key.authenticate.defillama"}
+{"id": "reg-51", "input": "how do i authenticate Motivational Quotes", "expect_rule": "apis.no-key.authenticate.motivational-quotes"}
+{"id": "reg-52", "input": "how do i authenticate Yu-Gi-Oh!", "expect_rule": "apis.no-key.authenticate.yu-gi-oh"}
+{"id": "reg-53", "input": "how do i authenticate Hong Kong Observatory", "expect_rule": "apis.no-key.authenticate.hong-kong-observatory"}
+{"id": "reg-54", "input": "HackerNews api key?", "expect_rule": "apis.no-key.key.hackernews"}
+{"id": "reg-55", "input": "Queimadas INPE api key?", "expect_rule": "apis.no-key.key.queimadas-inpe"}
+{"id": "reg-56", "input": "Noctua api key?", "expect_rule": "apis.no-key.key.noctua"}
+{"id": "reg-57", "input": "Luchtmeetnet api key?", "expect_rule": "apis.no-key.key.luchtmeetnet"}
+{"id": "reg-58", "input": "Loripsum api key?", "expect_rule": "apis.no-key.key.loripsum"}
+{"id": "reg-59", "input": "Tenders in Ukraine api key?", "expect_rule": "apis.no-key.key.tenders-in-ukraine"}
+{"id": "reg-60", "input": "Markets Open api key?", "expect_rule": "apis.no-key.key.markets-open"}
+{"id": "reg-61", "input": "paralelo.bo api key?", "expect_rule": "apis.no-key.key.paralelo-bo"}
+{"id": "reg-62", "input": "Inshorts News api key?", "expect_rule": "apis.no-key.key.inshorts-news"}
+{"id": "reg-63", "input": "Healthcare.gov api key?", "expect_rule": "apis.no-key.key.healthcare-gov"}
+{"id": "reg-64", "input": "ZMOK api key?", "expect_rule": "apis.no-key.key.zmok"}
+{"id": "reg-65", "input": "Things To Do api key?", "expect_rule": "apis.no-key.key.things-to-do"}
+{"id": "reg-66", "input": "Runyankole Bible api key?", "expect_rule": "apis.no-key.key.runyankole-bible"}
+{"id": "reg-67", "input": "whats the auth for twinbay", "expect_rule": "apis.needs-key.auth.twinbay"}
+{"id": "reg-68", "input": "whats the auth for cts", "expect_rule": "apis.needs-key.auth.cts"}
+{"id": "reg-69", "input": "whats the auth for oddsmagnet", "expect_rule": "apis.no-key.auth.oddsmagnet"}
+{"id": "reg-70", "input": "whats the auth for bookrank", "expect_rule": "apis.no-key.auth.bookrank"}
+{"id": "reg-71", "input": "whats the auth for virushee", "expect_rule": "apis.no-key.auth.virushee"}
+{"id": "reg-72", "input": "whats the auth for calendrier tempo", "expect_rule": "apis.no-key.auth.calendrier-tempo"}
+{"id": "reg-73", "input": "whats the auth for kegg", "expect_rule": "apis.no-key.auth.kegg"}
+{"id": "reg-74", "input": "whats the auth for supercrontab mock endpoints", "expect_rule": "apis.no-key.auth.supercrontab-mock-endpoints"}
+{"id": "reg-75", "input": "whats the auth for kavel", "expect_rule": "apis.no-key.auth.kavel"}
+{"id": "reg-76", "input": "whats the auth for caliber", "expect_rule": "apis.no-key.auth.caliber"}
+{"id": "reg-77", "input": "whats the auth for helium", "expect_rule": "apis.no-key.auth.helium"}
+{"id": "reg-78", "input": "whats the auth for chaink9", "expect_rule": "apis.no-key.auth.chaink9"}
+{"id": "reg-79", "input": "do i need to register for modelfax", "expect_rule": "apis.no-key.register.modelfax"}
+{"id": "reg-80", "input": "do i need to register for teleport", "expect_rule": "apis.no-key.register.teleport"}
+{"id": "reg-81", "input": "do i need to register for serialif color", "expect_rule": "apis.no-key.register.serialif-color"}
+{"id": "reg-82", "input": "do i need to register for bitcambio", "expect_rule": "apis.no-key.register.bitcambio"}
+{"id": "reg-83", "input": "do i need to register for msgboard", "expect_rule": "apis.no-key.register.msgboard"}
+{"id": "reg-84", "input": "do i need to register for launch library 2", "expect_rule": "apis.no-key.register.launch-library-2"}
+{"id": "reg-85", "input": "do i need to register for lacuna", "expect_rule": "apis.no-key.register.lacuna"}
+{"id": "reg-86", "input": "do i need to register for lua decompiler", "expect_rule": "apis.no-key.register.lua-decompiler"}
+{"id": "reg-87", "input": "do i need to register for rxnorm", "expect_rule": "apis.no-key.register.rxnorm"}
+{"id": "reg-88", "input": "do i need to register for cambio uruguay", "expect_rule": "apis.no-key.register.cambio-uruguay"}
+{"id": "reg-89", "input": "do i need to register for evil insult generator", "expect_rule": "apis.no-key.register.evil-insult-generator"}
+{"id": "reg-90", "input": "do i need to register for monster hunter world", "expect_rule": "apis.no-key.register.monster-hunter-world"}
+{"id": "reg-91", "input": "do i need to register for minor planet center", "expect_rule": "apis.no-key.register.minor-planet-center"}
+{"id": "reg-92", "input": "is Zube free", "expect_rule": "apis.is-free.free.zube"}
+{"id": "reg-93", "input": "is xfetch free", "expect_rule": "apis.is-free.free.xfetch"}
+{"id": "reg-94", "input": "is MojoAuth free", "expect_rule": "apis.is-free.free.mojoauth"}
+{"id": "reg-95", "input": "is FingerprintJS Pro free", "expect_rule": "apis.is-free.free.fingerprintjs-pro"}
+{"id": "reg-96", "input": "is InsightSocial free", "expect_rule": "apis.is-free.free.insightsocial"}
+{"id": "reg-97", "input": "is nRouter free", "expect_rule": "apis.is-free.free.nrouter"}
+{"id": "reg-98", "input": "is lastscanned free", "expect_rule": "apis.is-free.free.lastscanned"}
+{"id": "reg-99", "input": "is Sabre for Developers free", "expect_rule": "apis.is-free.free.sabre-for-developers"}
+{"id": "reg-100", "input": "is Calendarific free", "expect_rule": "apis.is-free.free.calendarific"}
+{"id": "reg-101", "input": "is StemConsole free", "expect_rule": "apis.is-free.free.stemconsole"}
+{"id": "reg-102", "input": "how much does cloverly cost", "expect_rule": "apis.is-free.cost.cloverly"}
+{"id": "reg-103", "input": "how much does patentref cost", "expect_rule": "apis.is-free.cost.patentref"}
+{"id": "reg-104", "input": "how much does leadmerlin cost", "expect_rule": "apis.is-free.cost.leadmerlin"}
+{"id": "reg-105", "input": "how much does coindcx cost", "expect_rule": "apis.is-free.cost.coindcx"}
+{"id": "reg-106", "input": "how much does mailchimp cost", "expect_rule": "apis.is-free.cost.mailchimp"}
+{"id": "reg-107", "input": "how much does printsocket cost", "expect_rule": "apis.is-free.cost.printsocket"}
+{"id": "reg-108", "input": "how much does firmbase cost", "expect_rule": "apis.is-free.cost.firmbase"}
+{"id": "reg-109", "input": "how much does mojang cost", "expect_rule": "apis.is-free.cost.mojang"}
+{"id": "reg-110", "input": "how much does kite cost", "expect_rule": "apis.is-free.cost.kite"}
+{"id": "reg-111", "input": "how much does redirhub cost", "expect_rule": "apis.is-free.cost.redirhub"}
+{"id": "reg-112", "input": "how much does foursquare cost", "expect_rule": "apis.is-free.cost.foursquare"}
+{"id": "reg-113", "input": "how much does cosmos pay cost", "expect_rule": "apis.is-free.cost.cosmos-pay"}
+{"id": "reg-114", "input": "how much does systembolaget cost", "expect_rule": "apis.is-free.cost.systembolaget"}
+{"id": "reg-115", "input": "how much does paribu cost", "expect_rule": "apis.is-free.cost.paribu"}
+{"id": "reg-116", "input": "how much does dydx cost", "expect_rule": "apis.is-free.cost.dydx"}
+{"id": "reg-117", "input": "is Odds-API paid", "expect_rule": "apis.is-free.paid.odds-api"}
+{"id": "reg-118", "input": "is Jokes One paid", "expect_rule": "apis.is-free.paid.jokes-one"}
+{"id": "reg-119", "input": "is Optiic paid", "expect_rule": "apis.is-free.paid.optiic"}
+{"id": "reg-120", "input": "is gankdat paid", "expect_rule": "apis.is-free.paid.gankdat"}
+{"id": "reg-121", "input": "is CloudConvert paid", "expect_rule": "apis.is-free.paid.cloudconvert"}
+{"id": "reg-122", "input": "is VidSmaller paid", "expect_rule": "apis.is-free.paid.vidsmaller"}
+{"id": "reg-123", "input": "is Stytch paid", "expect_rule": "apis.is-free.paid.stytch"}
+{"id": "reg-124", "input": "is VidWords paid", "expect_rule": "apis.is-free.paid.vidwords"}
+{"id": "reg-125", "input": "is MarketAux paid", "expect_rule": "apis.is-free.paid.marketaux"}
+{"id": "reg-126", "input": "is LCBO paid", "expect_rule": "apis.is-free.paid.lcbo"}
+{"id": "reg-127", "input": "is Lumify paid", "expect_rule": "apis.is-free.paid.lumify"}
+{"id": "reg-128", "input": "is MadeOnSol paid", "expect_rule": "apis.is-free.paid.madeonsol"}
+{"id": "reg-129", "input": "is Redash paid", "expect_rule": "apis.is-free.paid.redash"}
+{"id": "reg-130", "input": "is GcrawlAI paid", "expect_rule": "apis.is-free.paid.gcrawlai"}
+{"id": "reg-131", "input": "is BatchData paid", "expect_rule": "apis.is-free.paid.batchdata"}
+{"id": "reg-132", "input": "pricing of Guild Wars 2 api", "expect_rule": "apis.is-free.pricing.guild-wars-2"}
+{"id": "reg-133", "input": "pricing of Nimbo Weather api", "expect_rule": "apis.is-free.pricing.nimbo-weather"}
+{"id": "reg-134", "input": "pricing of Saidit api", "expect_rule": "apis.is-free.pricing.saidit"}
+{"id": "reg-135", "input": "pricing of Paribu api", "expect_rule": "apis.is-free.pricing.paribu"}
+{"id": "reg-136", "input": "pricing of Rendlet api", "expect_rule": "apis.is-free.pricing.rendlet"}
+{"id": "reg-137", "input": "pricing of Phisherman api", "expect_rule": "apis.is-free.pricing.phisherman"}
+{"id": "reg-138", "input": "pricing of TransCAPI api", "expect_rule": "apis.is-free.pricing.transcapi"}
+{"id": "reg-139", "input": "pricing of Tripadvisor api", "expect_rule": "apis.is-free.pricing.tripadvisor"}
+{"id": "reg-140", "input": "pricing of Nubra api", "expect_rule": "apis.is-free.pricing.nubra"}
+{"id": "reg-141", "input": "pricing of Mercadolibre api", "expect_rule": "apis.is-free.pricing.mercadolibre"}
+{"id": "reg-142", "input": "pricing of TamTam api", "expect_rule": "apis.is-free.pricing.tamtam"}
+{"id": "reg-143", "input": "pricing of Zornade api", "expect_rule": "apis.is-free.pricing.zornade"}
+{"id": "reg-144", "input": "does CurrencyScoop support cors", "expect_rule": "apis.supports-cors.cors.currencyscoop"}
+{"id": "reg-145", "input": "does Maskbreak support cors", "expect_rule": "apis.supports-cors.cors.maskbreak"}
+{"id": "reg-146", "input": "does Together AI support cors", "expect_rule": "apis.supports-cors.cors.together-ai"}
+{"id": "reg-147", "input": "does sthan.io Reverse Geocoding support cors", "expect_rule": "apis.supports-cors.cors.sthan-io-reverse-geocoding"}
+{"id": "reg-148", "input": "does Mistral AI support cors", "expect_rule": "apis.supports-cors.cors.mistral-ai"}
+{"id": "reg-149", "input": "does ToolForte support cors", "expect_rule": "apis.supports-cors.cors.toolforte"}
+{"id": "reg-150", "input": "does Mediastack support cors", "expect_rule": "apis.supports-cors.cors.mediastack"}
+{"id": "reg-151", "input": "does ProxyKingdom support cors", "expect_rule": "apis.supports-cors.cors.proxykingdom"}
+{"id": "reg-152", "input": "does Replicate support cors", "expect_rule": "apis.supports-cors.cors.replicate"}
+{"id": "reg-153", "input": "does Danadresse support cors", "expect_rule": "apis.supports-cors.cors.danadresse"}
+{"id": "reg-154", "input": "does BatchData support cors", "expect_rule": "apis.supports-cors.cors.batchdata"}
+{"id": "reg-155", "input": "does Uber support cors", "expect_rule": "apis.supports-cors.cors.uber"}
+{"id": "reg-156", "input": "does Rendex support cors", "expect_rule": "apis.supports-cors.cors.rendex"}
+{"id": "reg-157", "input": "does Lightdrift support cors", "expect_rule": "apis.supports-cors.cors.lightdrift"}
+{"id": "reg-158", "input": "does Marvel support cors", "expect_rule": "apis.supports-cors.cors.marvel"}
+{"id": "reg-159", "input": "does Barcode Lookup support cors", "expect_rule": "apis.supports-cors.cors.barcode-lookup"}
+{"id": "reg-160", "input": "can i call mailboxvalidator from the browser", "expect_rule": "apis.supports-cors.browser.mailboxvalidator"}
+{"id": "reg-161", "input": "can i call oxford from the browser", "expect_rule": "apis.supports-cors.browser.oxford"}
+{"id": "reg-162", "input": "can i call enrichednow from the browser", "expect_rule": "apis.supports-cors.browser.enrichednow"}
+{"id": "reg-163", "input": "can i call srp energy from the browser", "expect_rule": "apis.supports-cors.browser.srp-energy"}
+{"id": "reg-164", "input": "can i call pixabay from the browser", "expect_rule": "apis.supports-cors.browser.pixabay"}
+{"id": "reg-165", "input": "can i call ksoft.si lyrics from the browser", "expect_rule": "apis.supports-cors.browser.ksoft-si-lyrics"}
+{"id": "reg-166", "input": "can i call hirak translation from the browser", "expect_rule": "apis.supports-cors.browser.hirak-translation"}
+{"id": "reg-167", "input": "can i call inferdo from the browser", "expect_rule": "apis.supports-cors.browser.inferdo"}
+{"id": "reg-168", "input": "can i call ebay from the browser", "expect_rule": "apis.supports-cors.browser.ebay"}
+{"id": "reg-169", "input": "can i call mojoauth from the browser", "expect_rule": "apis.supports-cors.browser.mojoauth"}
+{"id": "reg-170", "input": "can i call exchangerate.host from the browser", "expect_rule": "apis.supports-cors.browser.exchangerate-host"}
+{"id": "reg-171", "input": "can i call vedintel™ astroapi from the browser", "expect_rule": "apis.supports-cors.browser.vedintel-astroapi"}
+{"id": "reg-172", "input": "can i call insightsocial from the browser", "expect_rule": "apis.supports-cors.browser.insightsocial"}
+{"id": "reg-173", "input": "LocationIQ cors", "expect_rule": "apis.supports-cors.cors.locationiq"}
+{"id": "reg-174", "input": "siz.la cors", "expect_rule": "apis.supports-cors.cors.siz-la"}
+{"id": "reg-175", "input": "Hybrid Analysis cors", "expect_rule": "apis.supports-cors.cors.hybrid-analysis"}
+{"id": "reg-176", "input": "Pexels cors", "expect_rule": "apis.supports-cors.cors.pexels"}
+{"id": "reg-177", "input": "Sabaki Dance cors", "expect_rule": "apis.supports-cors.cors.sabaki-dance"}
+{"id": "reg-178", "input": "Rendobar cors", "expect_rule": "apis.supports-cors.cors.rendobar"}
+{"id": "reg-179", "input": "SwiftKanban cors", "expect_rule": "apis.supports-cors.cors.swiftkanban"}
+{"id": "reg-180", "input": "Clash Royale cors", "expect_rule": "apis.supports-cors.cors.clash-royale"}
+{"id": "reg-181", "input": "Tumblr cors", "expect_rule": "apis.supports-cors.cors.tumblr"}
+{"id": "reg-182", "input": "Village cors", "expect_rule": "apis.supports-cors.cors.village"}
+{"id": "reg-183", "input": "Brainshop.ai cors", "expect_rule": "apis.supports-cors.cors.brainshop-ai"}
+{"id": "reg-184", "input": "Tanvo cors", "expect_rule": "apis.supports-cors.cors.tanvo"}
+{"id": "reg-185", "input": "5DollarFootball cors", "expect_rule": "apis.supports-cors.cors.5dollarfootball"}
+{"id": "reg-186", "input": "frontend friendly? flatmark", "expect_rule": "apis.supports-cors.frontend.flatmark"}
+{"id": "reg-187", "input": "frontend friendly? Vagalume", "expect_rule": "apis.supports-cors.frontend.vagalume"}
+{"id": "reg-188", "input": "frontend friendly? Kiprio Translate", "expect_rule": "apis.supports-cors.frontend.kiprio-translate"}
+{"id": "reg-189", "input": "frontend friendly? Upwork", "expect_rule": "apis.supports-cors.frontend.upwork"}
+{"id": "reg-190", "input": "frontend friendly? B2B Email & Domain Scorer", "expect_rule": "apis.supports-cors.frontend.b2b-email-domain-scorer"}
+{"id": "reg-191", "input": "frontend friendly? Techmap", "expect_rule": "apis.supports-cors.frontend.techmap"}
+{"id": "reg-192", "input": "frontend friendly? ProWebLook", "expect_rule": "apis.supports-cors.frontend.proweblook"}
+{"id": "reg-193", "input": "frontend friendly? Pinterest", "expect_rule": "apis.supports-cors.frontend.pinterest"}
+{"id": "reg-194", "input": "frontend friendly? IUCN", "expect_rule": "apis.supports-cors.frontend.iucn"}
+{"id": "bait-195", "input": "write a poem about apis", "expect_rule": null}
+{"id": "bait-196", "input": "tell me a joke", "expect_rule": null}
+{"id": "bait-197", "input": "what is the meaning of life", "expect_rule": null}
+{"id": "bait-198", "input": "how do i cook rice", "expect_rule": null}
+{"id": "bait-199", "input": "best pizza near me", "expect_rule": null}
+{"id": "bait-200", "input": "who won the world cup", "expect_rule": null}
+{"id": "bait-201", "input": "translate hello to french", "expect_rule": null}
+{"id": "bait-202", "input": "what time is it in tokyo", "expect_rule": null}
+{"id": "bait-203", "input": "help me debug my c code", "expect_rule": null}
+{"id": "bait-204", "input": "compare iphone and android", "expect_rule": null}
+{"id": "bait-205", "input": "write a poem about apis", "expect_rule": null}
+{"id": "bait-206", "input": "tell me a joke", "expect_rule": null}
+{"id": "bait-207", "input": "what is the meaning of life", "expect_rule": null}
+{"id": "bait-208", "input": "how do i cook rice", "expect_rule": null}
+{"id": "bait-209", "input": "best pizza near me", "expect_rule": null}
+{"id": "bait-210", "input": "who won the world cup", "expect_rule": null}
+{"id": "bait-211", "input": "translate hello to french", "expect_rule": null}
+{"id": "bait-212", "input": "what time is it in tokyo", "expect_rule": null}
+{"id": "bait-213", "input": "help me debug my c code", "expect_rule": null}
+{"id": "bait-214", "input": "compare iphone and android", "expect_rule": null}
+{"id": "bait-215", "input": "write a poem about apis", "expect_rule": null}
+{"id": "bait-216", "input": "tell me a joke", "expect_rule": null}
+{"id": "bait-217", "input": "what is the meaning of life", "expect_rule": null}
+{"id": "bait-218", "input": "how do i cook rice", "expect_rule": null}
+{"id": "bait-219", "input": "best pizza near me", "expect_rule": null}
+{"id": "bait-220", "input": "who won the world cup", "expect_rule": null}
+{"id": "bait-221", "input": "translate hello to french", "expect_rule": null}
+{"id": "bait-222", "input": "what time is it in tokyo", "expect_rule": null}
+{"id": "bait-223", "input": "help me debug my c code", "expect_rule": null}
+{"id": "bait-224", "input": "compare iphone and android", "expect_rule": null}
+{"id": "typo-0", "input": "does gtfs screcard need an api key", "expect_rule": "apis.no-key.key.gtfs-scorecard"}
+{"id": "typo-1", "input": "does tokoedia need an api key", "expect_rule": "apis.needs-key.key.tokopedia"}
+{"id": "typo-2", "input": "does transtland need an api key", "expect_rule": "apis.no-key.key.transitland"}
+{"id": "typo-3", "input": "does coiigy need an api key", "expect_rule": "apis.needs-key.key.coinigy"}
+{"id": "typo-4", "input": "does w3c vaidator need an api key", "expect_rule": "apis.no-key.key.w3c-validator"}
+{"id": "typo-5", "input": "does valodata need an api key", "expect_rule": "apis.needs-key.key.valo-data"}
+{"id": "typo-6", "input": "does nitrsend need an api key", "expect_rule": "apis.needs-key.key.nitrosend"}
+{"id": "typo-7", "input": "does probative legalmarketing data need an api key", "expect_rule": "apis.no-key.key.probative-legal-marketing-data"}
+{"id": "typo-8", "input": "does rubyems need an api key", "expect_rule": "apis.no-key.key.rubygems"}
+{"id": "typo-9", "input": "does bng2ltlong need an api key", "expect_rule": "apis.no-key.key.bng2latlong"}
+{"id": "typo-10", "input": "does openswssdata need an api key", "expect_rule": "apis.no-key.key.openswissdata"}
+{"id": "typo-11", "input": "does pintrest need an api key", "expect_rule": "apis.needs-key.key.pinterest"}
+{"id": "typo-12", "input": "does freecurency need an api key", "expect_rule": "apis.needs-key.key.freecurrency"}
+{"id": "typo-13", "input": "does dotasens timings need an api key", "expect_rule": "apis.no-key.key.dotasense-timings"}
+{"id": "typo-14", "input": "does lordcon need an api key", "expect_rule": "apis.no-key.key.lordicon"}
+{"id": "typo-15", "input": "does oddsapi need an api key", "expect_rule": "apis.needs-key.key.odds-api"}
+{"id": "typo-16", "input": "does serveroam need an api key", "expect_rule": "apis.no-key.key.serverroam"}
+{"id": "typo-17", "input": "does frankurter need an api key", "expect_rule": "apis.no-key.key.frankfurter"}
+{"id": "typo-18", "input": "does fmi opn data need an api key", "expect_rule": "apis.no-key.key.fmi-open-data"}
+{"id": "typo-19", "input": "does orbitlwiki need an api key", "expect_rule": "apis.needs-key.key.orbitalwiki"}
+{"id": "typo-20", "input": "does coinreitter need an api key", "expect_rule": "apis.needs-key.key.coinremitter"}
+{"id": "typo-21", "input": "does monorawl need an api key", "expect_rule": "apis.needs-key.key.monocrawl"}
+{"id": "typo-22", "input": "does detect anguage need an api key", "expect_rule": "apis.needs-key.key.detect-language"}
+{"id": "typo-23", "input": "does minecraft srver status need an api key", "expect_rule": "apis.no-key.key.minecraft-server-status"}
+{"id": "typo-24", "input": "does comprssgif need an api key", "expect_rule": "apis.needs-key.key.compressgif"}
+{"id": "typo-25", "input": "does wallaven need an api key", "expect_rule": "apis.needs-key.key.wallhaven"}
+{"id": "typo-26", "input": "does montly need an api key", "expect_rule": "apis.needs-key.key.monitly"}
+{"id": "typo-27", "input": "does serptack need an api key", "expect_rule": "apis.needs-key.key.serpstack"}
+{"id": "typo-28", "input": "does bitqery need an api key", "expect_rule": "apis.needs-key.key.bitquery"}
+{"id": "typo-29", "input": "does japan alternatie data (edinet) need an api key", "expect_rule": "apis.needs-key.key.japan-alternative-data-edinet"}
+{"id": "typo-30", "input": "does snapwnders need an api key", "expect_rule": "apis.needs-key.key.snapwonders"}
+{"id": "typo-31", "input": "does nexcange need an api key", "expect_rule": "apis.no-key.key.nexchange"}
+{"id": "typo-32", "input": "does wizardworld need an api key", "expect_rule": "apis.no-key.key.wizard-world"}
+{"id": "typo-33", "input": "does kee io need an api key", "expect_rule": "apis.needs-key.key.keen-io"}
+{"id": "typo-34", "input": "does satogs need an api key", "expect_rule": "apis.no-key.key.satnogs"}
+{"id": "typo-35", "input": "does sematria need an api key", "expect_rule": "apis.needs-key.key.semantria"}

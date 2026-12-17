@@ -1,0 +1,49 @@
+{
+  "accuracy": 0.9692307692307692,
+  "false_positive_rate": 0.0,
+  "abstention_rate": 0.14615384615384616,
+  "p50_latency_us": 470,
+  "p95_latency_us": 2810,
+  "p99_latency_us": 3814,
+  "top_failing_cases": [
+    {
+      "id": "typo-5",
+      "turn_index": 0,
+      "input": "does valodata need an api key",
+      "expect_rule": "apis.needs-key.key.valo-data",
+      "actual_escalate": true
+    },
+    {
+      "id": "typo-7",
+      "turn_index": 0,
+      "input": "does probative legalmarketing data need an api key",
+      "expect_rule": "apis.no-key.key.probative-legal-marketing-data",
+      "actual_escalate": true
+    },
+    {
+      "id": "typo-9",
+      "turn_index": 0,
+      "input": "does bng2ltlong need an api key",
+      "expect_rule": "apis.no-key.key.bng2latlong",
+      "actual_escalate": true
+    },
+    {
+      "id": "typo-15",
+      "turn_index": 0,
+      "input": "does oddsapi need an api key",
+      "expect_rule": "apis.needs-key.key.odds-api",
+      "actual_escalate": true
+    },
+    {
+      "id": "typo-18",
+      "turn_index": 0,
+      "input": "does fmi opn data need an api key",
+      "expect_rule": "apis.no-key.key.fmi-open-data",
+      "actual_escalate": true
+    }
+  ],
+  "total_cases": 260,
+  "total_turns": 260,
+  "passed_cases": 252,
+  "passed_turns": 252
+}
