@@ -15,13 +15,14 @@
   const railBody = () => $("gu-artifact-body");
   const railToggle = () => $("gu-artifact-toggle");
   let ledgerRows = [];
+  let meterMs = 0, meterCalls = 0;
 
   function beacon(e, meta) {
     try { navigator.sendBeacon("/v1/event", JSON.stringify({ e, t: Date.now(), meta: meta || {} })); } catch (_) {}
   }
   function setState(word, tone) {
     const w = $("gu-word"); if (!w) return;
-    w.textContent = word;
+    const t = $("gu-word__t"); if (t) t.textContent = word; else w.textContent = word;
     w.className = "gu-strip__word gu-word--" + tone;
     const st = stage(); if (st) st.dataset.state = word;
     beacon("console_state", { to: word });
@@ -37,6 +38,13 @@
       const led = $("gu-ledger") || $("gu-led");
       if (led) led.innerHTML = ledgerRows.map(row =>
         '<span class="gu-led__row gu-led__row--' + row.tone + '">' + row.text + "</span>").join("");
+      /* the meter: rule answers bill nothing; model and refusal bill one call */
+      if (r.tone === "model" || r.tone === "refuse") { meterMs += (r.latency_ms || 0); meterCalls += 1; }
+      const m = $("gu-meter");
+      if (m) {
+        m.textContent = "billed " + meterMs + "ms · " + meterCalls + " LLM call" + (meterCalls === 1 ? "" : "s");
+        m.classList.toggle("gu-meter--hot", meterCalls > 0);
+      }
     } catch (e) { window.__gu_err = String(e && e.stack || e); }
   }
   /* ---- component renderer: tree -> DOM (classes from design/components.css) ---- */
@@ -117,6 +125,7 @@
   document.addEventListener("submit", e => {
     if (!e.target || e.target.id !== "gu-dock") return;
     e.preventDefault();
+    if (e.isTrusted) stopAuto();
     const i = input();
     const q = i.value.trim();
     if (!q || stage().dataset.state === "ROUTING") return;
@@ -124,7 +133,25 @@
     i.setAttribute("readonly", "readonly");
     setTimeout(() => { i.removeAttribute("readonly"); enter(resolve(q), q); }, T.SCAN);
   });
-  document.addEventListener("click", e => {
+  document.addEventListener("click", async e => {
+    const cp = e.target.closest("[data-copy]");
+    if (cp) {
+      const text = cp.dataset.copy;
+      try { await navigator.clipboard.writeText(text); }
+      catch (_) { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+      const prev = cp.textContent; cp.textContent = "copied"; cp.classList.add("is-copied");
+      setTimeout(() => { cp.textContent = prev; cp.classList.remove("is-copied"); }, 1400);
+      beacon("copy_command", { which: cp.dataset.which || "" });
+      return;
+    }
+    const jump = e.target.closest(".gu-jump");
+    if (jump) {
+      const c = $("console");
+      if (c) c.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => submit(jump.dataset.q), 420);
+      beacon("demo_jump", { which: jump.dataset.q });
+      return;
+    }
     const chip = e.target.closest(".gu-chip");
     if (chip) { submit(chip.dataset.q); return; }
     if (e.target.closest("#gu-artifact summary") || e.target.closest("#gu-artifact-toggle")) {
@@ -134,4 +161,56 @@
     }
   });
   setState("IDLE", "quiet");
+
+  /* ---- attract loop: the console performs for visitors who never click ----
+     After 4s idle it ghost-types a scenario, runs it, shows the ledger, resets,
+     rotates to the next. Any genuine interaction (trusted submit, pointer or key
+     inside the console) stops it for good. Auto-runs fire demo_auto, never demo_run. */
+  const AUTO = ["cancel my order 1234", "weather in mumbai", "write me a poem"];
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let autoI = 0, autoOn = true, autoT = null;
+  function stopAuto() { autoOn = false; clearTimeout(autoT); }
+  ["pointerdown", "focusin", "keydown"].forEach(ev =>
+    document.addEventListener(ev, e => { if (e.target.closest && e.target.closest("#console")) stopAuto(); }, true));
+  function scheduleAuto(delay) {
+    if (!autoOn) return;
+    clearTimeout(autoT);
+    autoT = setTimeout(runAuto, delay);
+  }
+  async function runAuto() {
+    if (!autoOn) return;
+    const q = AUTO[autoI++ % AUTO.length];
+    const i = input(); if (!i) return scheduleAuto(4000);
+    if (document.activeElement === i) return scheduleAuto(6000);
+    i.setAttribute("readonly", "readonly");
+    for (let k = 1; k <= q.length; k++) {
+      if (!autoOn) { i.removeAttribute("readonly"); return; }
+      i.value = q.slice(0, k);
+      await sleep(36);
+    }
+    i.removeAttribute("readonly");
+    beacon("demo_auto", { q });
+    form().dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    autoT = setTimeout(() => {
+      if (!autoOn) return;
+      const st = stage(); if (!st) return;
+      st.querySelectorAll(".gu-tree, .gu-empty").forEach(n => n.remove());
+      const empty = document.createElement("div");
+      empty.className = "gu-empty";
+      empty.innerHTML = '<p class="gu-empty__line">Type anything. The panel will rebuild itself.</p>';
+      st.appendChild(empty);
+      setState("IDLE", "quiet");
+      i.value = "";
+      scheduleAuto(2400);
+    }, 4600);
+  }
+  scheduleAuto(4000);
+
+  /* ---- the bloom: the lily draws itself when the moment enters the view ---- */
+  const bloom = document.querySelector(".mo-lily");
+  if (bloom && "IntersectionObserver" in window) {
+    new IntersectionObserver(es => es.forEach(en => {
+      if (en.isIntersecting) { bloom.classList.add("bloom-on"); beacon("moment_view", { which: "bloom" }); }
+    }), { threshold: 0.35 }).observe(bloom);
+  }
 })();

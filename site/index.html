@@ -97,13 +97,72 @@
   .ui-code__hint { line-height: 1.45; }
   .rows li { padding-bottom: var(--s-4); }
   .rows li > p { margin-top: var(--s-1); }
+  /* content-driven heights: no viewport-multiple sections, padding does the breathing
+     (specificity bumped: kit base.css loads after this block) */
+  main .hero, main .section, main .section.g2 { min-height: 0; height: auto; }
+  main .hero { padding: 96px 0 56px; }
+  main #console { padding: 0 0 96px; }
+  main #toll, main #how, main #honest, main #benchmark { padding: 120px 0; }
+  main [data-moment] { min-height: 0; padding: 96px 0; }
+  /* the kit's editorial row-gap is 192px — that is the dead-space engine.
+     system.css:235 pins g2 wraps to two 1fr rows; match its specificity, beat it by order */
+  main > :is(section, .section).g2 > :is(.wrap, .container) { grid-template-rows: none; row-gap: 40px; }
+  /* the kit's two-row grid also handled full-width placement — restore it per child */
+  #how > .wrap > * { width: 100%; }
+  main .section .section-head { margin-bottom: 0; }
+  main .section > .wrap, main .hero .hero-text, main .hero__grid { row-gap: 40px; }
+  .closing { padding: 96px 0 56px; }
+  footer.closing, footer.closing.g2 { min-height: 0; height: auto; }
+  footer.closing > .wrap { display: grid; row-gap: 40px; }
+  /* every section ends in a do: copy rows + console jumps */
+  .act-row { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-5); flex-wrap: wrap; }
+  .cmd-row { display: flex; align-items: stretch; gap: var(--s-2); margin-top: var(--s-5); }
+  .cmd-row .cmd { flex: 1; margin: 0; }
+  .copy-btn { flex: 0 0 auto; min-height: 44px; font: 500 var(--fs-sm)/1 var(--font-mono); }
+  .copy-btn.is-copied { border-color: var(--c-det); color: var(--c-det); }
+  .gu-jump { min-height: 44px; }
+  /* the lily identity: mark, meter, invoice, bloom, quiet room */
+  .logo-lily { margin-right: 7px; vertical-align: -2px; }
+  .logo-lily path, .gu-lily path { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
+  .logo-lily circle, .gu-lily circle { fill: currentColor; }
+  .nav__logo { color: var(--p-ink); display: inline-flex; align-items: center; }
+  .nav__logo .logo-lily { color: #e8402f; }
+  .gu-lily { margin-right: 7px; }
+  .gu-lily path { opacity: 0; transition: opacity 240ms ease; }
+  .gu-strip__word:not(.gu-word--quiet) .gu-lily path { opacity: 1; }
+  .gu-meter { color: var(--p-muted); font: 500 var(--fs-sm)/1 var(--font-mono); letter-spacing: .02em; margin-left: var(--s-3); }
+  .gu-meter--hot { color: var(--c-model); }
+  .bill { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
+  .bill__col { padding: var(--s-6); }
+  .bill__col + .bill__col { border-left: var(--border-1); }
+  .bill__lines { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; gap: var(--s-3); }
+  .bill__lines li { display: flex; justify-content: space-between; gap: var(--s-4); font-size: var(--fs-body); }
+  .bill__lines b { font: 600 var(--fs-body)/1 var(--font-mono); white-space: nowrap; }
+  .bill__stamp { display: inline-block; margin: var(--s-5) 0 0; padding: var(--s-2) var(--s-3); border: 1px solid var(--c-refuse); color: var(--c-refuse); font: 600 var(--fs-xs)/1 var(--font-mono); letter-spacing: .12em; }
+  .bill__save { margin: var(--s-5) 0 0; color: var(--c-det); font: 600 var(--fs-body)/1.4 var(--font-mono); }
+  #honest { background: #141414; border-block: 1px solid var(--border-1); }
+  .mo-lily { display: block; width: 168px; height: 168px; margin: 0 auto var(--s-6); color: #e8402f; }
+  .mo-lily path { fill: none; stroke: currentColor; stroke-linecap: round; }
+  .mo-lily .petal { stroke-width: 2.4; stroke-dasharray: 260; stroke-dashoffset: 260; }
+  .mo-lily .stamen { stroke-width: 1; opacity: .8; stroke-dasharray: 320; stroke-dashoffset: 320; }
+  .mo-lily.bloom-on .petal { animation: gu-draw 900ms cubic-bezier(.22,1,.36,1) forwards; }
+  .mo-lily.bloom-on .stamen { animation: gu-draw 900ms cubic-bezier(.22,1,.36,1) 350ms forwards; }
+  @keyframes gu-draw { to { stroke-dashoffset: 0; } }
+  @media (max-width: 959px) {
+    html, body { overflow-x: clip; }
+    .bill { grid-template-columns: 1fr; }
+    .bill__col + .bill__col { border-left: 0; border-top: var(--border-1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mo-lily .petal, .mo-lily .stamen { stroke-dashoffset: 0; animation: none; }
+  }
 </style>
 </head>
 <body>
 <header class="nav">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Skip to content</a>
-    <a class="nav__logo" href="#top">SpiderLily</a>
+    <a class="nav__logo" href="#top"><svg class="logo-lily" width="15" height="15" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3"/><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3" transform="rotate(60 6 6)"/><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3" transform="rotate(120 6 6)"/><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3" transform="rotate(180 6 6)"/><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3" transform="rotate(240 6 6)"/><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3" transform="rotate(300 6 6)"/><circle cx="6" cy="6" r="1"/></svg>SpiderLily</a>
     <nav class="nav__links" aria-label="Main">
       <div class="nav__item">
         <a class="nav__link" href="#toll">Product <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -161,7 +220,8 @@
               <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">pack deployed</span><span class="ui-term__n">11 rules</span><span class="ui-term__t">57 KB</span></div>
               <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">serving on 0.0.0.0:8080</span><span class="ui-term__n">OpenAI shape</span></div>
               <div class="ui-term__ln ui-term__gap" data-term-out aria-hidden="true"></div>
-              <div class="ui-term__ln ui-term__log" data-term-out><span class="ui-term__path">"where is my order 123"</span><span class="ui-term__n">hit · sup.order</span><span class="ui-term__t">4µs</span></div>
+              <div class="ui-term__ln ui-term__log" data-term-out><span class="ui-term__path">"where is my order 123" · your LLM today</span><span class="ui-term__n">326.98ms</span><span class="ui-term__t">billed</span></div>
+              <div class="ui-term__ln ui-term__log" data-term-out><span class="ui-term__path">same question · SpiderLily tier-0</span><span class="ui-term__n">hit · sup.order</span><span class="ui-term__t">4µs</span></div>
               <div class="ui-term__ln ui-term__sum" data-term-out><span class="ui-term__key">answered</span><span class="ui-term__val">91.7%</span><span class="ui-term__dim">· FP 0.0</span></div>
               <div class="ui-term__ln ui-term__done" data-term-out data-term-done><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>Your LLM was not called</b><span class="ui-term__dim">$0.00</span></div>
               <div class="ui-term__ln ui-term__cmd" data-term-next><span class="ui-term__cwd">~/<span class="ui-term__up">apps/</span>shop</span><span class="ui-term__sig">$</span><span class="ui-term__typed"></span><i class="ui-term__caret" aria-hidden="true"></i></div>
@@ -176,7 +236,8 @@
     <div class="wrap">
       <div class="console">
         <div class="gu-strip">
-          <span class="gu-strip__word gu-word--quiet" id="gu-word" role="status" aria-live="polite">IDLE</span>
+          <span class="gu-strip__word gu-word--quiet" id="gu-word" role="status" aria-live="polite"><svg class="gu-lily" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3"/><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3" transform="rotate(60 6 6)"/><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3" transform="rotate(120 6 6)"/><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3" transform="rotate(180 6 6)"/><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3" transform="rotate(240 6 6)"/><path d="M6 6C6.2 4.4 5.5 3.4 4.3 2.3" transform="rotate(300 6 6)"/><circle cx="6" cy="6" r="1"/></svg><span id="gu-word__t">IDLE</span></span>
+          <span class="gu-meter" id="gu-meter">billed 0ms · 0 LLM calls</span>
           <span class="gu-led" id="gu-led" aria-label="latency ledger"></span>
         </div>
         <div class="gu-shell">
@@ -211,6 +272,24 @@
         <h2 id="toll-h">Your bot pays a toll <span class="muted">to repeat itself.</span></h2>
       </div>
       <p>Outcome-priced assistants charge about $0.99 per resolution. Token billing charges for every retry. Prompt caching discounts the prefix: the generation still runs, still costs, still waits 300ms. SpiderLily deletes the call. The questions that repeat never reach your LLM.</p>
+      <div class="ui ui-panel bill" role="figure" aria-label="Worked example of the monthly bill with and without tier-0">
+        <div class="bill__col">
+          <p class="t-label">Your bill today · worked example</p>
+          <ul class="bill__lines">
+            <li><span>20,000 conversations resolved</span><b>$19,800</b></li>
+            <li><span>of them repeats: 18,340</span><b>$18,157</b></li>
+          </ul>
+          <p class="bill__stamp">BILLED EVERY MONTH</p>
+        </div>
+        <div class="bill__col">
+          <p class="t-label">With tier-0 in front</p>
+          <ul class="bill__lines">
+            <li><span>18,340 repeats answered by rules</span><b>$0</b></li>
+            <li><span>1,660 hard questions to your LLM</span><b>$1,643</b></li>
+          </ul>
+          <p class="bill__save">you keep $18,157 a month</p>
+        </div>
+      </div>
       <div class="stat-trio">
         <div class="ui ui-panel ui-stat" data-ui="stat" data-from="88" data-to="92" data-suffix="%">
           <div class="ui-stat__head">
@@ -244,6 +323,10 @@
           <small>p50 on 1,000 rules, p99 10µs. The billed baseline answers the same sentence in 326.98ms.</small>
         </div>
       </div>
+      <div class="act-row">
+        <code class="cmd">python -m spiderlily.report --url http://127.0.0.1:8080 --key sl_live_…</code>
+        <button type="button" class="btn btn--secondary copy-btn" data-copy="python -m spiderlily.report --url http://127.0.0.1:8080 --key sl_live_…" data-which="money-view">Copy</button>
+      </div>
     </div>
   </section>
 
@@ -256,6 +339,10 @@
         <div class="ui ui-panel stat-flat span-4">
           <h3>1 · Stand up the frontdoor</h3>
           <p>One command creates the tenant, deploys a benchmarked rule pack and starts serving.</p>
+          <div class="act-row">
+            <button type="button" class="btn btn--secondary copy-btn" data-copy="spiderlily-server frontdoor --name acme --pack support.json" data-which="frontdoor">Copy command</button>
+            <a class="btn btn--primary" href="#console">Try it live<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+          </div>
         </div>
         <div class="ui ui-panel stat-flat span-4">
           <h3>2 · Point your app at it</h3>
@@ -270,7 +357,7 @@
         <div class="ui-code__tabs">
           <span class="ui-code__tab is-on"><i class="ui-code__lang">sh</i>quickstart.sh</span>
           <span class="ui-spacer"></span>
-          <span class="ui-chip ui-chip--plain ui-code__chip" data-code-chip>3 commands</span>
+          <button type="button" class="ui-chip ui-chip--plain copy-btn" style="min-height:32px" data-copy="spiderlily-server frontdoor --name acme --pack support.json&#10;python -m spiderlily.report --url http://127.0.0.1:8080 --key sl_live_…" data-which="quickstart">copy all</button>
         </div>
         <pre class="ui-code__pre"><code><span class="ui-code__ln" data-n="1"><span class="c"># 1 · stand up the frontdoor (tenant + pack + serving)</span></span>
 <span class="ui-code__ln" data-n="2">spiderlily-server frontdoor --name acme --pack support.json</span>
@@ -296,6 +383,9 @@
       </div>
       <div class="span-6 start-7">
         <p>On 40 trap questions it refused every one. Gartner found 14% of customers fully resolve in self-service while vendors claim 55–90% deflection. We publish our false-positive rate: 0.0. The refusals are the feature. An escalation costs one LLM call; a wrong answer costs a customer.</p>
+        <div class="act-row">
+          <button type="button" class="btn btn--primary gu-jump" data-q="what is my account balance">Watch it refuse<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button>
+        </div>
       </div>
     </div>
   </section>
@@ -312,11 +402,29 @@
         <li><span class="rows__n">04</span><span class="rows__name">Latency</span><span class="rows__value">4 / 6 / 10µs</span><p>p50 / p95 / p99 at 1,000 rules</p></li>
         <li><span class="rows__n">05</span><span class="rows__name">Open-API registry pack</span><span class="rows__value">97.2% · FP 0.0</span><p>30,493 rules from 2,653 public APIs</p></li>
       </ul>
-      <p class="cmd">lily --rules pack.json --eval evals.jsonl   # protocol frozen before the results</p>
+      <div class="cmd-row">
+        <code class="cmd">lily --rules pack.json --eval evals.jsonl</code>
+        <button type="button" class="btn btn--secondary copy-btn" data-copy="lily --rules pack.json --eval evals.jsonl" data-which="bench">Copy</button>
+      </div>
+      <p class="t-small muted">The protocol was frozen before the results. Rerun it yourself.</p>
     </div>
   </section>
   <section class="section" data-moment="letters-assemble" style="--h: 1">
     <div class="wrap">
+      <svg class="mo-lily" viewBox="0 0 200 200" aria-hidden="true">
+        <path class="petal" d="M100 100C104 74 92 56 72 38"/>
+        <path class="petal" d="M100 100C104 74 92 56 72 38" transform="rotate(60 100 100)"/>
+        <path class="petal" d="M100 100C104 74 92 56 72 38" transform="rotate(120 100 100)"/>
+        <path class="petal" d="M100 100C104 74 92 56 72 38" transform="rotate(180 100 100)"/>
+        <path class="petal" d="M100 100C104 74 92 56 72 38" transform="rotate(240 100 100)"/>
+        <path class="petal" d="M100 100C104 74 92 56 72 38" transform="rotate(300 100 100)"/>
+        <path class="stamen" d="M100 100C97 62 107 34 99 4" transform="rotate(30 100 100)"/>
+        <path class="stamen" d="M100 100C97 62 107 34 99 4" transform="rotate(90 100 100)"/>
+        <path class="stamen" d="M100 100C97 62 107 34 99 4" transform="rotate(150 100 100)"/>
+        <path class="stamen" d="M100 100C97 62 107 34 99 4" transform="rotate(210 100 100)"/>
+        <path class="stamen" d="M100 100C97 62 107 34 99 4" transform="rotate(270 100 100)"/>
+        <path class="stamen" d="M100 100C97 62 107 34 99 4" transform="rotate(330 100 100)"/>
+      </svg>
       <h2 class="mo-la__type">Zero wrong answers</h2>
       <p class="mo-la__sub">Every refusal is cheaper than every apology.</p>
     </div>
@@ -327,7 +435,7 @@
   <div class="wrap">
     <div class="closing__cta close--type">
       <div class="section-head"><h2 id="close-h">Your bot keeps the hard questions.</h2></div>
-      <div class="btn-row"><a class="btn btn--primary btn--xl" href="#quickstart">Run the quickstart<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="https://github.com/steamed-p0tato/spiderlily">Star on GitHub</a></div>
+      <div class="btn-row"><a class="btn btn--primary btn--xl" href="#quickstart">Run the quickstart<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="https://github.com/steamed-p0tato/spiderlily/blob/main/FRONTDOOR.md">Read the frontdoor guide</a><a class="btn btn--secondary" href="https://github.com/steamed-p0tato/spiderlily">Star on GitHub</a></div>
     </div>
     <div class="closing__links">
       <div class="grid">
@@ -351,13 +459,6 @@
     <p class="t-small muted">Apache-2.0 · Rust core · Python client face · benchmark in tools/gtm-bench</p>
   </div>
 </footer>
-
-<section class="section" data-moment="letters-assemble" aria-hidden="true" hidden>
-  <div class="wrap">
-    <h2 class="mo-la__type">Zero wrong answers</h2>
-    <p class="mo-la__sub">Every refusal is cheaper than every apology.</p>
-  </div>
-</section>
 
 <script type="module" src="assets/system.js"></script>
 <script type="module" src="assets/motion/motion.js"></script>
