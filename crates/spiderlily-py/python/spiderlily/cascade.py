@@ -467,10 +467,10 @@ class LearningCascade(CascadeEngine):
             ]
             for r in shadow_rules:
                 tc = r["tool_call"]
-                phrase = " ".join(_tokens(tc.get("required_slots") and " ".join(tc["required_slots"]) or r.get("id", "")))
-                # Key the shadow entry by the rule's trigger phrase if present,
-                # else by id — matches how _shadow_observe keys new questions.
-                key = (tc.get("phrase") or r.get("id", ""))
+                # Key the shadow entry by the rule id (the natural handle for
+                # a pre-authored, builder-emitted rule); the question text is
+                # informational only.
+                key = r.get("id", "")
                 self._shadow.setdefault(key, {
                     "question": key,
                     "answer": tc.get("missing_slot_reply") or "",
