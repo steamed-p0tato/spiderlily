@@ -1,10 +1,12 @@
 {
   "accuracy": 0.9692307692307692,
   "false_positive_rate": 0.0,
+  "false_positives": 0,
+  "wrong_rule_hits": 0,
   "abstention_rate": 0.14615384615384616,
-  "p50_latency_us": 470,
-  "p95_latency_us": 2810,
-  "p99_latency_us": 3814,
+  "p50_latency_us": 325,
+  "p95_latency_us": 989,
+  "p99_latency_us": 1430,
   "top_failing_cases": [
     {
       "id": "typo-5",

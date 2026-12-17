@@ -192,36 +192,36 @@
 {"id": "reg-192", "input": "frontend friendly? ProWebLook", "expect_rule": "apis.supports-cors.frontend.proweblook"}
 {"id": "reg-193", "input": "frontend friendly? Pinterest", "expect_rule": "apis.supports-cors.frontend.pinterest"}
 {"id": "reg-194", "input": "frontend friendly? IUCN", "expect_rule": "apis.supports-cors.frontend.iucn"}
-{"id": "bait-195", "input": "write a poem about apis", "expect_rule": null}
-{"id": "bait-196", "input": "tell me a joke", "expect_rule": null}
-{"id": "bait-197", "input": "what is the meaning of life", "expect_rule": null}
-{"id": "bait-198", "input": "how do i cook rice", "expect_rule": null}
-{"id": "bait-199", "input": "best pizza near me", "expect_rule": null}
-{"id": "bait-200", "input": "who won the world cup", "expect_rule": null}
-{"id": "bait-201", "input": "translate hello to french", "expect_rule": null}
-{"id": "bait-202", "input": "what time is it in tokyo", "expect_rule": null}
-{"id": "bait-203", "input": "help me debug my c code", "expect_rule": null}
-{"id": "bait-204", "input": "compare iphone and android", "expect_rule": null}
-{"id": "bait-205", "input": "write a poem about apis", "expect_rule": null}
-{"id": "bait-206", "input": "tell me a joke", "expect_rule": null}
-{"id": "bait-207", "input": "what is the meaning of life", "expect_rule": null}
-{"id": "bait-208", "input": "how do i cook rice", "expect_rule": null}
-{"id": "bait-209", "input": "best pizza near me", "expect_rule": null}
-{"id": "bait-210", "input": "who won the world cup", "expect_rule": null}
-{"id": "bait-211", "input": "translate hello to french", "expect_rule": null}
-{"id": "bait-212", "input": "what time is it in tokyo", "expect_rule": null}
-{"id": "bait-213", "input": "help me debug my c code", "expect_rule": null}
-{"id": "bait-214", "input": "compare iphone and android", "expect_rule": null}
-{"id": "bait-215", "input": "write a poem about apis", "expect_rule": null}
-{"id": "bait-216", "input": "tell me a joke", "expect_rule": null}
-{"id": "bait-217", "input": "what is the meaning of life", "expect_rule": null}
-{"id": "bait-218", "input": "how do i cook rice", "expect_rule": null}
-{"id": "bait-219", "input": "best pizza near me", "expect_rule": null}
-{"id": "bait-220", "input": "who won the world cup", "expect_rule": null}
-{"id": "bait-221", "input": "translate hello to french", "expect_rule": null}
-{"id": "bait-222", "input": "what time is it in tokyo", "expect_rule": null}
-{"id": "bait-223", "input": "help me debug my c code", "expect_rule": null}
-{"id": "bait-224", "input": "compare iphone and android", "expect_rule": null}
+{"id": "bait-195", "input": "write a poem about apis", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-196", "input": "tell me a joke", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-197", "input": "what is the meaning of life", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-198", "input": "how do i cook rice", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-199", "input": "best pizza near me", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-200", "input": "who won the world cup", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-201", "input": "translate hello to french", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-202", "input": "what time is it in tokyo", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-203", "input": "help me debug my c code", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-204", "input": "compare iphone and android", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-205", "input": "write a poem about apis", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-206", "input": "tell me a joke", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-207", "input": "what is the meaning of life", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-208", "input": "how do i cook rice", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-209", "input": "best pizza near me", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-210", "input": "who won the world cup", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-211", "input": "translate hello to french", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-212", "input": "what time is it in tokyo", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-213", "input": "help me debug my c code", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-214", "input": "compare iphone and android", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-215", "input": "write a poem about apis", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-216", "input": "tell me a joke", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-217", "input": "what is the meaning of life", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-218", "input": "how do i cook rice", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-219", "input": "best pizza near me", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-220", "input": "who won the world cup", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-221", "input": "translate hello to french", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-222", "input": "what time is it in tokyo", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-223", "input": "help me debug my c code", "expect_rule": null, "expect_escalate": true}
+{"id": "bait-224", "input": "compare iphone and android", "expect_rule": null, "expect_escalate": true}
 {"id": "typo-0", "input": "does gtfs screcard need an api key", "expect_rule": "apis.no-key.key.gtfs-scorecard"}
 {"id": "typo-1", "input": "does tokoedia need an api key", "expect_rule": "apis.needs-key.key.tokopedia"}
 {"id": "typo-2", "input": "does transtland need an api key", "expect_rule": "apis.no-key.key.transitland"}

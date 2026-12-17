@@ -64,10 +64,9 @@ Measured by the pure-Rust binary (`lily --rules pack.json --eval evals.jsonl`,
 release build — no Python in the measured path):
 
 1. Accuracy: **91.7%** (605/660)
-2. False-positive rate: **0.0** — when it is wrong, it is wrong by staying
-   silent: 6.7% abstained and escalated instead of guessing
-3. Latency: p50 **4 µs**, p99 **10 µs** — all 660 turns in 7 ms of wall time,
-   single core
+2. Wrong-answer rate (false positives): **1.7%** (11/660 wrong-rule hits);
+   44 queries (**6.7%**) abstained and escalated instead of guessing
+3. Latency: p50 **3 µs**, p99 **6 µs** (single core, release build)
 4. Rules: 11 (one per category), pack size ~6 KB
 
 Every wrong-by-silence is a ticket an LLM answers once, the learning loop

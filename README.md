@@ -64,6 +64,7 @@ spiderlily/
                                 crates/spiderlily-py is deliberately excluded)
   ARCHITECTURE.md               Phase 1: architecture extraction
   BENCHMARK.md                  benchmark results (PyBot vs SpiderLily)
+  FRONTDOOR.md                  one-command tier-0 in front of any LLM endpoint
   install.sh / install.ps1      one-line release installers (install `lily`)
   assets/
     logo.png                    project logo (README header)
@@ -71,6 +72,7 @@ spiderlily/
   bench/                        benchmark packs, eval suites, raw results
   docs/
     RUNNING.md                  fresh-clone setup, bash/fish activation, test gates
+    TRY_IT.md                   copy-paste live walkthrough (server, tools, builder, audit)
     flowchart.png               architecture flow diagram
   schemas/
     rule_schema.json            JSON Schema (draft 2020-12) for rule packs
@@ -292,7 +294,8 @@ cargo run -p spiderlily-cli -- --rules examples/sample-pack.json [-v]
 # session reset per case; expect_rule/expect_escalate/expect_reply/
 # expect_reply_contains per turn)
 cargo run -p spiderlily-cli -- --rules examples/sample-pack.json --eval examples/evals.jsonl
-#   -> {"accuracy":..., "false_positive_rate":..., "abstention_rate":...,
+#   -> {"accuracy":..., "false_positive_rate":..., "false_positives":...,
+#       "wrong_rule_hits":..., "abstention_rate":...,
 #       "p50_latency_us":..., "p99_latency_us":..., "top_failing_cases":[...], ...}
 
 # Install from a release (single curl):
@@ -334,6 +337,11 @@ domain, scored on a scratch session) → tenant `default_route` → legacy
 `--upstream-url` → clean `spiderlily.escalation` payload. `PUT /v1/routes`
 takes `{"routes": {domain: url}, "default_route": url}` (absent fields are
 kept; `""` clears the default); domains are matched case-insensitively.
+
+For the one-command frontdoor (tenant + pack + serve + money view), see
+[FRONTDOOR.md](FRONTDOOR.md). For a copy-paste live walkthrough of every
+surface (TUI, server, tool calls, builder, shadow gate, audit), see
+[docs/TRY_IT.md](docs/TRY_IT.md).
 
 ## Python SDK
 

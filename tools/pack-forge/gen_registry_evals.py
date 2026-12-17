@@ -105,7 +105,10 @@ def main() -> int:
             cases.append({"id": f"reg-{i}", "input": q, "expect_rule": expect})
     for b in BAIT * 3:
         i += 1
-        cases.append({"id": f"bait-{i}", "input": b, "expect_rule": None})
+        # Bait must be *proven* to abstain: without expect_escalate the eval
+        # harness has nothing to check, so a wrong answer would still pass.
+        cases.append({"id": f"bait-{i}", "input": b,
+                      "expect_rule": None, "expect_escalate": True})
     typos = []
     for api in random.sample(apis, 40):
         nm = api["name_folded"]

@@ -347,13 +347,17 @@ def _repair_rule(raw: Any, warnings: list[str], base: str) -> Optional[dict]:
     rule = {k: v for k, v in raw.items() if k in _RULES_JSON_SCHEMA["properties"]["rules"]["items"]["properties"]}
     for req in ("id", "domain", "responses"):
         if req not in rule:
-            rule[req] = "misc" if req == "domain" else ("misc.unknown" if req == "id" else ["ok"])
+            rule[req] = "misc" if req == "domain" else ("misc.unknown" if req == "id" else [])
     if not isinstance(rule["id"], str) or not rule["id"]:
         rule["id"] = "misc.unknown"
     if not isinstance(rule["responses"], list):
         rule["responses"] = [str(rule["responses"])]
-    if not rule["responses"]:
-        warnings.append(f"dropped rule {rule['id']!r} with empty responses")
+    # A rule may have empty responses ONLY when it carries a tool_call
+    # (the tool call is the whole reply). Otherwise empty responses are a
+    # load error, so drop and warn.
+    has_tool = isinstance(rule.get("tool_call"), dict) and rule["tool_call"].get("name")
+    if not rule["responses"] and not has_tool:
+        warnings.append(f"dropped rule {rule['id']!r} with empty responses and no tool_call")
         return None
     trig = rule.get("triggers")
     if trig is None:
@@ -366,9 +370,11 @@ def _repair_rule(raw: Any, warnings: list[str], base: str) -> Optional[dict]:
             rule["tool_call"] = None
             rule.pop("tool_call", None)
         else:
-            for k in ("name", "arguments", "required_slots", "missing_slot_reply"):
+            for k in ("name", "arguments", "required_slots", "missing_slot_reply",
+                      "shadow", "min_agree"):
                 if k not in tc:
-                    tc[k] = {} if k == "arguments" else ([] if k == "required_slots" else None)
+                    tc[k] = {} if k == "arguments" else ([] if k == "required_slots"
+                             else (False if k == "shadow" else (2 if k == "min_agree" else None)))
     if "confidence_weight" in rule:
         try:
             cw = float(rule["confidence_weight"])
@@ -615,7 +621,10 @@ def _tag_shadow(pack: dict, min_agree: int) -> None:
             continue
         spec = dict(tc)
         spec["shadow"] = True
-        spec.setdefault("min_agree", min_agree)
+        # The caller's min_agree takes precedence over any rule-level default;
+        # an explicitly LLM-set value still wins if it is larger.
+        existing = spec.get("min_agree")
+        spec["min_agree"] = max(int(existing) if isinstance(existing, int) else 0, min_agree)
         rule["tool_call"] = spec
 
 
