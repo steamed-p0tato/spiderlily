@@ -57,7 +57,7 @@
     },
     "ui.refuse.account": {
       "tone": "refuse",
-      "ui": { "op": "replace", "target": "#gu-stage", "tree": { "t": "Card", "props": { "title": "Escalated", "badge": { "tone": "refuse", "label": "REFUSED · 4µs" } }, "children": [
+      "ui": { "op": "replace", "target": "#gu-stage", "tree": { "t": "Card", "props": { "title": "Escalated", "badge": { "tone": "refuse", "label": "REFUSED · 3µs" } }, "children": [
         { "t": "StatusBadge", "props": { "tone": "model", "label": "forwarded to your LLM · 1 call" } },
         { "t": "Button", "props": { "label": "What gets escalated?", "action": "honest_limits", "variant": "ghost" } }
       ] } }
