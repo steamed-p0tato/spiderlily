@@ -1,0 +1,660 @@
+{"id": "order-0", "input": "I try to cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-1", "input": "I do not know how I can cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-2", "input": "I can't afford order {{Order Number}}, help me cancelling it", "expect_rule": "sup.order"}
+{"id": "order-3", "input": "i need help cancelling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-4", "input": "I ordered some item, cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-5", "input": "assistance with canceling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-6", "input": "I can't afford purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-7", "input": "have a question about cancelling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-8", "input": "help me cancelling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-9", "input": "how to cancel order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-10", "input": "canceling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-11", "input": "assistance with canceling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-12", "input": "assistance cancelling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-13", "input": "cance order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-14", "input": "could you help me cancelling order {{Order Number}} ?", "expect_rule": "sup.order"}
+{"id": "order-15", "input": "could ya help me cancel order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-16", "input": "assistance canceling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-17", "input": "I need help canceling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-18", "input": "problems with cancelling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-19", "input": "I have got to cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-20", "input": "i need help to cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-21", "input": "i do not want these article i try to cancel order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-22", "input": "I would like to cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-23", "input": "i need assistance canceling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-24", "input": "I can no longer afford purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-25", "input": "can you help me cancel purchase {{Order Number}}?", "expect_rule": "sup.order"}
+{"id": "order-26", "input": "need assistance to cancel order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-27", "input": "i do not know how i can cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-28", "input": "want assistance to cancel order  {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-29", "input": "assistance with cancelling pucrhase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-30", "input": "i need help with canceling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-31", "input": "have a problem with canceling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-32", "input": "assistnace cancelling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-33", "input": "problem with cancelling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-34", "input": "need assistance cancelling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-35", "input": "i want assistance cancelling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-36", "input": "help cnceling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-37", "input": "need help with canceling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-38", "input": "assistance with cancelling pucrhase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-39", "input": "i have problems with canceling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-40", "input": "I'm trying to cancel order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-41", "input": "i want assistance canceling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-42", "input": "need help with canceling order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-43", "input": "I bought the same item twice, cancel order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-44", "input": "what do I have to do to cancel purchase {{Order Number}}?", "expect_rule": "sup.order"}
+{"id": "order-45", "input": "can you help me cancel purchase {{Order Number}}?", "expect_rule": "sup.order"}
+{"id": "order-46", "input": "help  me canceling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-47", "input": "can you help me canceling order {{Order Number}}?", "expect_rule": "sup.order"}
+{"id": "order-48", "input": "problem with canceling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-49", "input": "I have a problem with cancelling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-50", "input": "i dont know what to do to cancel order {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-51", "input": "i need help canceling purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-52", "input": "I have got to cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-53", "input": "I am trying to cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-54", "input": "I can no longer afford order {{Order Number}}, cancel it", "expect_rule": "sup.order"}
+{"id": "order-55", "input": "can you help me cancel order {{Order Number}}?", "expect_rule": "sup.order"}
+{"id": "order-56", "input": "I cannot afford this order, cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-57", "input": "I need to cancel purchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-58", "input": "i need help cancelling puchase {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "order-59", "input": "i have a question about cancelling oorder {{Order Number}}", "expect_rule": "sup.order"}
+{"id": "shipping-60", "input": "I submitted a wrong shipping address, I awnt to change it", "expect_rule": "sup.shipping"}
+{"id": "shipping-61", "input": "want help trying to edit my addres", "expect_rule": "sup.shipping"}
+{"id": "shipping-62", "input": "can ya help me modify the shipping address", "expect_rule": "sup.shipping"}
+{"id": "shipping-63", "input": "support changing the address", "expect_rule": "sup.shipping"}
+{"id": "shipping-64", "input": "i have put the old address by mistkae help me modifying it", "expect_rule": "sup.shipping"}
+{"id": "shipping-65", "input": "I want to know more about correcting the delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-66", "input": "i cant edit my shippin address", "expect_rule": "sup.shipping"}
+{"id": "shipping-67", "input": "can you help me correct the address?", "expect_rule": "sup.shipping"}
+{"id": "shipping-68", "input": "I want supports editing my address", "expect_rule": "sup.shipping"}
+{"id": "shipping-69", "input": "I have a trouble editing the address", "expect_rule": "sup.shipping"}
+{"id": "shipping-70", "input": "need to modify my delivery addrexs how do i do it", "expect_rule": "sup.shipping"}
+{"id": "shipping-71", "input": "need assistance modifying theshipping address", "expect_rule": "sup.shipping"}
+{"id": "shipping-72", "input": "supports editnig my delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-73", "input": "I try to edit my address", "expect_rule": "sup.shipping"}
+{"id": "shipping-74", "input": "i need support modifying my delivery addtess", "expect_rule": "sup.shipping"}
+{"id": "shipping-75", "input": "help changimg my address", "expect_rule": "sup.shipping"}
+{"id": "shipping-76", "input": "where can i correct the delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-77", "input": "what do I have to do to change the address?", "expect_rule": "sup.shipping"}
+{"id": "shipping-78", "input": "my address has changed, could you help me changing it?", "expect_rule": "sup.shipping"}
+{"id": "shipping-79", "input": "where do i edit my delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-80", "input": "i have issues editing the address", "expect_rule": "sup.shipping"}
+{"id": "shipping-81", "input": "can you tell me more about modifying my shipping address?", "expect_rule": "sup.shipping"}
+{"id": "shipping-82", "input": "I don't know how I can correct the address", "expect_rule": "sup.shipping"}
+{"id": "shipping-83", "input": "I want help to edit the address", "expect_rule": "sup.shipping"}
+{"id": "shipping-84", "input": "the shipping address changed, how can I correct it?", "expect_rule": "sup.shipping"}
+{"id": "shipping-85", "input": "help me updating my shipping address", "expect_rule": "sup.shipping"}
+{"id": "shipping-86", "input": "could you help me to correct my shipping address?", "expect_rule": "sup.shipping"}
+{"id": "shipping-87", "input": "wanna know more about updating my delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-88", "input": "help me to change the delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-89", "input": "need assistance correcting the address", "expect_rule": "sup.shipping"}
+{"id": "shipping-90", "input": "support trying to update mh address", "expect_rule": "sup.shipping"}
+{"id": "shipping-91", "input": "can you give me information about editing my address?", "expect_rule": "sup.shipping"}
+{"id": "shipping-92", "input": "I need help correcting my address", "expect_rule": "sup.shipping"}
+{"id": "shipping-93", "input": "I chose a wrong shipping address, help me editing it", "expect_rule": "sup.shipping"}
+{"id": "shipping-94", "input": "i have issues trying to modify my shipping address", "expect_rule": "sup.shipping"}
+{"id": "shipping-95", "input": "help trying to modify the damn address", "expect_rule": "sup.shipping"}
+{"id": "shipping-96", "input": "there is an error trying to change my address", "expect_rule": "sup.shipping"}
+{"id": "shipping-97", "input": "support coprrecting the address", "expect_rule": "sup.shipping"}
+{"id": "shipping-98", "input": "i submitted an wrong address i need help to edit it", "expect_rule": "sup.shipping"}
+{"id": "shipping-99", "input": "I want support trying to change my address", "expect_rule": "sup.shipping"}
+{"id": "shipping-100", "input": "there are problems trying to modify the shipping address", "expect_rule": "sup.shipping"}
+{"id": "shipping-101", "input": "i have an error trying to correct my address", "expect_rule": "sup.shipping"}
+{"id": "shipping-102", "input": "I need help trying to change my shipping address", "expect_rule": "sup.shipping"}
+{"id": "shipping-103", "input": "i want support trying to change my delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-104", "input": "i have problems editing my address", "expect_rule": "sup.shipping"}
+{"id": "shipping-105", "input": "my shipping address changed, can I update it?", "expect_rule": "sup.shipping"}
+{"id": "shipping-106", "input": "I have an issue trying to correct my delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-107", "input": "i need assistance changing the delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-108", "input": "I would like to modify my address", "expect_rule": "sup.shipping"}
+{"id": "shipping-109", "input": "tell me about a delivery address change", "expect_rule": "sup.shipping"}
+{"id": "shipping-110", "input": "want support modifying the delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-111", "input": "I want to know about correcting the address", "expect_rule": "sup.shipping"}
+{"id": "shipping-112", "input": "where do I correct my address?", "expect_rule": "sup.shipping"}
+{"id": "shipping-113", "input": "I want to modify my delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-114", "input": "i have troubles editing my delivery address", "expect_rule": "sup.shipping"}
+{"id": "shipping-115", "input": "can you help me correct my delivery address?", "expect_rule": "sup.shipping"}
+{"id": "shipping-116", "input": "help modifying the shipping address", "expect_rule": "sup.shipping"}
+{"id": "shipping-117", "input": "i have an trouble editing the address", "expect_rule": "sup.shipping"}
+{"id": "shipping-118", "input": "I entered a wrong address, update it", "expect_rule": "sup.shipping"}
+{"id": "shipping-119", "input": "need to update my address", "expect_rule": "sup.shipping"}
+{"id": "cancel-120", "input": "is it possible to see the withdrawal penalties", "expect_rule": "sup.cancel"}
+{"id": "cancel-121", "input": "see early exit penalties", "expect_rule": "sup.cancel"}
+{"id": "cancel-122", "input": "what do i need to do to see the early terminaion charges", "expect_rule": "sup.cancel"}
+{"id": "cancel-123", "input": "I need help to see the cancellation fee", "expect_rule": "sup.cancel"}
+{"id": "cancel-124", "input": "wannasee the cancellation penalties can uhelp me", "expect_rule": "sup.cancel"}
+{"id": "cancel-125", "input": "I do not know how to check the early termination penalties", "expect_rule": "sup.cancel"}
+{"id": "cancel-126", "input": "I can't find the cancellation penalty, can you help me?", "expect_rule": "sup.cancel"}
+{"id": "cancel-127", "input": "what are the early exit penalties?", "expect_rule": "sup.cancel"}
+{"id": "cancel-128", "input": "how to see the cancellation fees?", "expect_rule": "sup.cancel"}
+{"id": "cancel-129", "input": "I want help to see the termination charges", "expect_rule": "sup.cancel"}
+{"id": "cancel-130", "input": "where do i see the withdrawal penalty", "expect_rule": "sup.cancel"}
+{"id": "cancel-131", "input": "i need help to check the cancellation penalty", "expect_rule": "sup.cancel"}
+{"id": "cancel-132", "input": "where can i see the early termination fees", "expect_rule": "sup.cancel"}
+{"id": "cancel-133", "input": "where to see the cancellation fee?", "expect_rule": "sup.cancel"}
+{"id": "cancel-134", "input": "assistance to see thd early termination fee", "expect_rule": "sup.cancel"}
+{"id": "cancel-135", "input": "can you help me to check the early termination charge ?", "expect_rule": "sup.cancel"}
+{"id": "cancel-136", "input": "I tryh to check the termination fees", "expect_rule": "sup.cancel"}
+{"id": "cancel-137", "input": "I try to check the early termination fees", "expect_rule": "sup.cancel"}
+{"id": "cancel-138", "input": "what do I need to do to see the early exit penalty?", "expect_rule": "sup.cancel"}
+{"id": "cancel-139", "input": "wanna see the fucking withdrawal charges how can i do it", "expect_rule": "sup.cancel"}
+{"id": "cancel-140", "input": "is it possible to check the withdrawal charges", "expect_rule": "sup.cancel"}
+{"id": "cancel-141", "input": "is it possible to see the early exit fees?", "expect_rule": "sup.cancel"}
+{"id": "cancel-142", "input": "assistance checking the withdrawal penalties", "expect_rule": "sup.cancel"}
+{"id": "cancel-143", "input": "I want assistance to see the early exit penalty", "expect_rule": "sup.cancel"}
+{"id": "cancel-144", "input": "where can I check the bloody cancellation penalties?", "expect_rule": "sup.cancel"}
+{"id": "cancel-145", "input": "show me the cancellation penalty", "expect_rule": "sup.cancel"}
+{"id": "cancel-146", "input": "help to check the early termination charge", "expect_rule": "sup.cancel"}
+{"id": "cancel-147", "input": "what do I have to do to check the cancellation charges?", "expect_rule": "sup.cancel"}
+{"id": "cancel-148", "input": "want help to see the termination charge", "expect_rule": "sup.cancel"}
+{"id": "cancel-149", "input": "i need assistance to check the cancellation fee", "expect_rule": "sup.cancel"}
+{"id": "cancel-150", "input": "I need help to see the early exit penalties", "expect_rule": "sup.cancel"}
+{"id": "cancel-151", "input": "cfan i check the cancellation fees", "expect_rule": "sup.cancel"}
+{"id": "cancel-152", "input": "i cannot findthe termination penalty", "expect_rule": "sup.cancel"}
+{"id": "cancel-153", "input": "I don'tt know what I need to do to see the early exit fees", "expect_rule": "sup.cancel"}
+{"id": "cancel-154", "input": "is it possible to see the early termination charges", "expect_rule": "sup.cancel"}
+{"id": "cancel-155", "input": "I want to check the fucking withdrawal fee, how can I do it?", "expect_rule": "sup.cancel"}
+{"id": "cancel-156", "input": "is it possible to see the early exit penalties", "expect_rule": "sup.cancel"}
+{"id": "cancel-157", "input": "help to see the withdrawal fee", "expect_rule": "sup.cancel"}
+{"id": "cancel-158", "input": "I want assistance to check the early exit penalties", "expect_rule": "sup.cancel"}
+{"id": "cancel-159", "input": "i cannot find anything about the early termination charges", "expect_rule": "sup.cancel"}
+{"id": "cancel-160", "input": "I'm trying to see the early exit charge", "expect_rule": "sup.cancel"}
+{"id": "cancel-161", "input": "i cannot find the withdrawal penalties", "expect_rule": "sup.cancel"}
+{"id": "cancel-162", "input": "I don't know how to see the withdrawal fees", "expect_rule": "sup.cancel"}
+{"id": "cancel-163", "input": "can you help me sdeing the early exit penalties?", "expect_rule": "sup.cancel"}
+{"id": "cancel-164", "input": "I need help checking the early termination fees", "expect_rule": "sup.cancel"}
+{"id": "cancel-165", "input": "how to see the withdrawal penalty?", "expect_rule": "sup.cancel"}
+{"id": "cancel-166", "input": "I can't find anything about the withdrawal charges", "expect_rule": "sup.cancel"}
+{"id": "cancel-167", "input": "I can't find the cancellation penalties, can you help me?", "expect_rule": "sup.cancel"}
+{"id": "cancel-168", "input": "want assistance seeing the cancellation penalty", "expect_rule": "sup.cancel"}
+{"id": "cancel-169", "input": "I do not know how to see the termination fee", "expect_rule": "sup.cancel"}
+{"id": "cancel-170", "input": "want help to check the early termination penalties", "expect_rule": "sup.cancel"}
+{"id": "cancel-171", "input": "wanna see the withdrawalcharge", "expect_rule": "sup.cancel"}
+{"id": "cancel-172", "input": "I want to see the withdrawal penalties, I need assistance", "expect_rule": "sup.cancel"}
+{"id": "cancel-173", "input": "where can I see the early termination penalty?", "expect_rule": "sup.cancel"}
+{"id": "cancel-174", "input": "can ushow me the withdrawal penalties", "expect_rule": "sup.cancel"}
+{"id": "cancel-175", "input": "check the withdrawal fees", "expect_rule": "sup.cancel"}
+{"id": "cancel-176", "input": "need assistance to see the withdrawal fee", "expect_rule": "sup.cancel"}
+{"id": "cancel-177", "input": "i need help to see the early termination penalty", "expect_rule": "sup.cancel"}
+{"id": "cancel-178", "input": "could I check the withdrawal charge?", "expect_rule": "sup.cancel"}
+{"id": "cancel-179", "input": "what is the fee for canceling the contract?", "expect_rule": "sup.cancel"}
+{"id": "invoice-180", "input": "i have lost bill #00108 can ya show it to me", "expect_rule": "sup.invoice"}
+{"id": "invoice-181", "input": "assistance giving a quick look at the bill #00108", "expect_rule": "sup.invoice"}
+{"id": "invoice-182", "input": "can uhelp me  looking for the bills from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-183", "input": "what do I need to do to see my bill from {{Person Name}}?", "expect_rule": "sup.invoice"}
+{"id": "invoice-184", "input": "I have to locate my invoice #37777", "expect_rule": "sup.invoice"}
+{"id": "invoice-185", "input": "I don't know what to do to look for my bill from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-186", "input": "I want help seeing the invoices from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-187", "input": "could you help me find my invoice from {{Person Name}}?", "expect_rule": "sup.invoice"}
+{"id": "invoice-188", "input": "i want help looking for my bills from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-189", "input": "i have to locate the invoice #00108", "expect_rule": "sup.invoice"}
+{"id": "invoice-190", "input": "I need to give a quick look at invoice #85632, help me", "expect_rule": "sup.invoice"}
+{"id": "invoice-191", "input": "how to locate my bill #12588?", "expect_rule": "sup.invoice"}
+{"id": "invoice-192", "input": "checking invoices from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-193", "input": "i dont know how to give a quick look at bill #12588", "expect_rule": "sup.invoice"}
+{"id": "invoice-194", "input": "I don't know how to locate the invoice #85632", "expect_rule": "sup.invoice"}
+{"id": "invoice-195", "input": "see the bill from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-196", "input": "I do not know what I need to do to look for the bill #85632", "expect_rule": "sup.invoice"}
+{"id": "invoice-197", "input": "i want help to locate my bills from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-198", "input": "is it possible to look for my bill from {{Person Name}}?", "expect_rule": "sup.invoice"}
+{"id": "invoice-199", "input": "find the bill from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-200", "input": "need to see the invoices from {{Person Name}} how do i do it", "expect_rule": "sup.invoice"}
+{"id": "invoice-201", "input": "check my bill{{Invoice Number}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-202", "input": "wanna see the bill from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-203", "input": "need to look for the invoice from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-204", "input": "assistance seeing the invoice from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-205", "input": "i need assistance takinmg a quick look at invoice #00108", "expect_rule": "sup.invoice"}
+{"id": "invoice-206", "input": "I have to locate the bill from {{Person Name}}, I need assistance", "expect_rule": "sup.invoice"}
+{"id": "invoice-207", "input": "how do I give a quick look at my invoice #00108?", "expect_rule": "sup.invoice"}
+{"id": "invoice-208", "input": "what do i need to do to see the bill from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-209", "input": "I need help to locate my bills from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-210", "input": "checking invoice from September", "expect_rule": "sup.invoice"}
+{"id": "invoice-211", "input": "I do not know what to do to look for the bill #00108", "expect_rule": "sup.invoice"}
+{"id": "invoice-212", "input": "checking invoice #12588", "expect_rule": "sup.invoice"}
+{"id": "invoice-213", "input": "I lost the bill #00108, show it to me", "expect_rule": "sup.invoice"}
+{"id": "invoice-214", "input": "can uhelp me to check my invoice #00108", "expect_rule": "sup.invoice"}
+{"id": "invoice-215", "input": "find my bilps from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-216", "input": "I need help giving an quick look at my bill #85632", "expect_rule": "sup.invoice"}
+{"id": "invoice-217", "input": "I have got to check my bills from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-218", "input": "can you help me find my bills from {{Person Name}}?", "expect_rule": "sup.invoice"}
+{"id": "invoice-219", "input": "assistance to give a quick look at bill #00108", "expect_rule": "sup.invoice"}
+{"id": "invoice-220", "input": "chck bill from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-221", "input": "I don't know what I have to do to locate my invoice #37777", "expect_rule": "sup.invoice"}
+{"id": "invoice-222", "input": "show me the bill #12588", "expect_rule": "sup.invoice"}
+{"id": "invoice-223", "input": "can uhelp me taking a quick look at my invoice #37777", "expect_rule": "sup.invoice"}
+{"id": "invoice-224", "input": "could you help me give a quick look at bill #12588?", "expect_rule": "sup.invoice"}
+{"id": "invoice-225", "input": "wanna look for the bill #85632 how do i do it", "expect_rule": "sup.invoice"}
+{"id": "invoice-226", "input": "i want help seeing the bill from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-227", "input": "I do not knw how I can locate the bills from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-228", "input": "find ionvoice #12588", "expect_rule": "sup.invoice"}
+{"id": "invoice-229", "input": "want assistance to find the bills from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-230", "input": "I need help locating my bill #85632", "expect_rule": "sup.invoice"}
+{"id": "invoice-231", "input": "want assistance giving a quick look at the bill #85632", "expect_rule": "sup.invoice"}
+{"id": "invoice-232", "input": "locate the bill #12588", "expect_rule": "sup.invoice"}
+{"id": "invoice-233", "input": "can you help me check bill #12588?", "expect_rule": "sup.invoice"}
+{"id": "invoice-234", "input": "i need assistance giving a quick look at the bvill #37777", "expect_rule": "sup.invoice"}
+{"id": "invoice-235", "input": "I need to look for the fucking invoices from {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "invoice-236", "input": "how can I locate the invoice #37777?", "expect_rule": "sup.invoice"}
+{"id": "invoice-237", "input": "can you help me seeing the invoice from {{Person Name}}?", "expect_rule": "sup.invoice"}
+{"id": "invoice-238", "input": "I have to see my invoice from {{Person Name}}, help me", "expect_rule": "sup.invoice"}
+{"id": "invoice-239", "input": "need to see my invoicesfrom {{Person Name}}", "expect_rule": "sup.invoice"}
+{"id": "payment-240", "input": "I have to check the accepted payment modalities", "expect_rule": "sup.payment"}
+{"id": "payment-241", "input": "I want help listing your allowed payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-242", "input": "I need to check the payment modalities, can you help me?", "expect_rule": "sup.payment"}
+{"id": "payment-243", "input": "i do not know what to  do to list ur payment modalities", "expect_rule": "sup.payment"}
+{"id": "payment-244", "input": "can you help me to see your accepted payment modalities ?", "expect_rule": "sup.payment"}
+{"id": "payment-245", "input": "show me what payment options are accepted", "expect_rule": "sup.payment"}
+{"id": "payment-246", "input": "how to check the accepted payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-247", "input": "I want to see what damn payment methods are allowed, help me", "expect_rule": "sup.payment"}
+{"id": "payment-248", "input": "need help seeing what damn payment options are accepted", "expect_rule": "sup.payment"}
+{"id": "payment-249", "input": "I need to see what payment methods are available, help me", "expect_rule": "sup.payment"}
+{"id": "payment-250", "input": "how to list your allowed payment methods?", "expect_rule": "sup.payment"}
+{"id": "payment-251", "input": "will utell me the accepted payment options", "expect_rule": "sup.payment"}
+{"id": "payment-252", "input": "what are the payment payment modalities available?", "expect_rule": "sup.payment"}
+{"id": "payment-253", "input": "is it possible to see ur payment modalities", "expect_rule": "sup.payment"}
+{"id": "payment-254", "input": "want help to see the available payment modalities", "expect_rule": "sup.payment"}
+{"id": "payment-255", "input": "how to check what payment options are avaialble", "expect_rule": "sup.payment"}
+{"id": "payment-256", "input": "I need help to see what payment methods are accepted", "expect_rule": "sup.payment"}
+{"id": "payment-257", "input": "I need help listing the bloody payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-258", "input": "can you show me what payment options you accept?", "expect_rule": "sup.payment"}
+{"id": "payment-259", "input": "can you help me check your accepted payment methods?", "expect_rule": "sup.payment"}
+{"id": "payment-260", "input": "could I list your available payment options?", "expect_rule": "sup.payment"}
+{"id": "payment-261", "input": "what do I need to do to see your payment methods?", "expect_rule": "sup.payment"}
+{"id": "payment-262", "input": "how can i check the accepted payment options", "expect_rule": "sup.payment"}
+{"id": "payment-263", "input": "i want assistance seeing ur avbailable payment options", "expect_rule": "sup.payment"}
+{"id": "payment-264", "input": "I want to check the bloody payment options", "expect_rule": "sup.payment"}
+{"id": "payment-265", "input": "i do not know what i have to do to list the payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-266", "input": "need helpto check your payment modalities", "expect_rule": "sup.payment"}
+{"id": "payment-267", "input": "I am trying to list the allowed payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-268", "input": "I am trying to see your accepted payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-269", "input": "can i pay witj visa", "expect_rule": "sup.payment"}
+{"id": "payment-270", "input": "how to see the available payment modalities?", "expect_rule": "sup.payment"}
+{"id": "payment-271", "input": "need help to check ur payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-272", "input": "what do i need to do to check the payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-273", "input": "I have got to see the payment methods, I need assistance", "expect_rule": "sup.payment"}
+{"id": "payment-274", "input": "see the available payment options", "expect_rule": "sup.payment"}
+{"id": "payment-275", "input": "is it possible to see your available payment methods?", "expect_rule": "sup.payment"}
+{"id": "payment-276", "input": "I have to check your payment methods, how do I do it?", "expect_rule": "sup.payment"}
+{"id": "payment-277", "input": "want assistance seeing what payment optionsare available", "expect_rule": "sup.payment"}
+{"id": "payment-278", "input": "can I pay with PayPal?", "expect_rule": "sup.payment"}
+{"id": "payment-279", "input": "help me seeing the payment modalities", "expect_rule": "sup.payment"}
+{"id": "payment-280", "input": "I try to see what payment options are accrpted", "expect_rule": "sup.payment"}
+{"id": "payment-281", "input": "I'm trying to check ur payment modalitise", "expect_rule": "sup.payment"}
+{"id": "payment-282", "input": "I have to see what payment payment modalities are accepted", "expect_rule": "sup.payment"}
+{"id": "payment-283", "input": "want help to see what paymentmethods are allowed", "expect_rule": "sup.payment"}
+{"id": "payment-284", "input": "i want help to check ur accepted payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-285", "input": "I don't know how I could list the allowed payment modalities", "expect_rule": "sup.payment"}
+{"id": "payment-286", "input": "help me check ur available payment options", "expect_rule": "sup.payment"}
+{"id": "payment-287", "input": "I have to list your accepted payment methods, I need help", "expect_rule": "sup.payment"}
+{"id": "payment-288", "input": "I have got to see your payment modalities, I need help", "expect_rule": "sup.payment"}
+{"id": "payment-289", "input": "where to see your accepted payment methods?", "expect_rule": "sup.payment"}
+{"id": "payment-290", "input": "need assistance to check ur available payment options", "expect_rule": "sup.payment"}
+{"id": "payment-291", "input": "how to see the allowed payment modalities?", "expect_rule": "sup.payment"}
+{"id": "payment-292", "input": "I have to see what payment methods you acecpt", "expect_rule": "sup.payment"}
+{"id": "payment-293", "input": "need assikstance checking your allowed payment modalities", "expect_rule": "sup.payment"}
+{"id": "payment-294", "input": "I do not know how to check your allowed payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-295", "input": "help me seeing your available payment options", "expect_rule": "sup.payment"}
+{"id": "payment-296", "input": "I have got to list the allowed payment modalities, help me", "expect_rule": "sup.payment"}
+{"id": "payment-297", "input": "see ur payment methods", "expect_rule": "sup.payment"}
+{"id": "payment-298", "input": "could you help me check what payment options are available?", "expect_rule": "sup.payment"}
+{"id": "payment-299", "input": "I nneed help to list the accepted payment methods", "expect_rule": "sup.payment"}
+{"id": "refund-300", "input": "check ur money back guarantee", "expect_rule": "sup.refund"}
+{"id": "refund-301", "input": "I have got to see your refund policy, how could I do it?", "expect_rule": "sup.refund"}
+{"id": "refund-302", "input": "show me in which situations can I ask to be reimbursed", "expect_rule": "sup.refund"}
+{"id": "refund-303", "input": "assistance seeing ur money back guarantee", "expect_rule": "sup.refund"}
+{"id": "refund-304", "input": "want help seeing in which cases can I requesr a refund", "expect_rule": "sup.refund"}
+{"id": "refund-305", "input": "I want to check in which cases can I request my money back", "expect_rule": "sup.refund"}
+{"id": "refund-306", "input": "I need to check your reimbursement policy, help me", "expect_rule": "sup.refund"}
+{"id": "refund-307", "input": "see in which cases can I request my money back", "expect_rule": "sup.refund"}
+{"id": "refund-308", "input": "I have to see in what cases can I request a refund", "expect_rule": "sup.refund"}
+{"id": "refund-309", "input": "assistance seeing your money back policy", "expect_rule": "sup.refund"}
+{"id": "refund-310", "input": "help to see in what situations can I ask to be refunded", "expect_rule": "sup.refund"}
+{"id": "refund-311", "input": "show me in which cases can I ask to be refunded", "expect_rule": "sup.refund"}
+{"id": "refund-312", "input": "where can I check your reimbursement policy?", "expect_rule": "sup.refund"}
+{"id": "refund-313", "input": "help me check in what cases can I request to be reimbursed", "expect_rule": "sup.refund"}
+{"id": "refund-314", "input": "help to see in what situations can I ask  for refunds", "expect_rule": "sup.refund"}
+{"id": "refund-315", "input": "could I see in what cases can I ask for a refund?", "expect_rule": "sup.refund"}
+{"id": "refund-316", "input": "assistance to check in what situations acn I request refunds", "expect_rule": "sup.refund"}
+{"id": "refund-317", "input": "show me in what situations can I request refunds", "expect_rule": "sup.refund"}
+{"id": "refund-318", "input": "help to see your money back policy", "expect_rule": "sup.refund"}
+{"id": "refund-319", "input": "see in what situations can I ask for a refund", "expect_rule": "sup.refund"}
+{"id": "refund-320", "input": "help seeing in which situations can I ask to be reimbursed", "expect_rule": "sup.refund"}
+{"id": "refund-321", "input": "help to see in what cases can I ask for my money back", "expect_rule": "sup.refund"}
+{"id": "refund-322", "input": "I want to check in which situations can I ask to be refunded", "expect_rule": "sup.refund"}
+{"id": "refund-323", "input": "i want help checking in which cases can i ask for a refund", "expect_rule": "sup.refund"}
+{"id": "refund-324", "input": "can ya show me in what situations can i ask to be reimbursed", "expect_rule": "sup.refund"}
+{"id": "refund-325", "input": "could I check in which cases can I ask to be reimbursed?", "expect_rule": "sup.refund"}
+{"id": "refund-326", "input": "help checking in what cases can I request to be reimbursed", "expect_rule": "sup.refund"}
+{"id": "refund-327", "input": "is it possibpe to check how long refunds take", "expect_rule": "sup.refund"}
+{"id": "refund-328", "input": "see in what situations can I request my money back", "expect_rule": "sup.refund"}
+{"id": "refund-329", "input": "I am trying to see in what cases can I request my money back", "expect_rule": "sup.refund"}
+{"id": "refund-330", "input": "help to see in what cases can I ask to be reimbursed", "expect_rule": "sup.refund"}
+{"id": "refund-331", "input": "help checking in which cases can i request a reimburement", "expect_rule": "sup.refund"}
+{"id": "refund-332", "input": "i want help to check in what cases can i ask for a reufnd", "expect_rule": "sup.refund"}
+{"id": "refund-333", "input": "seed under which circumstances can I ask for a refund", "expect_rule": "sup.refund"}
+{"id": "refund-334", "input": "wanna check ur money back guarantee how can  i do it", "expect_rule": "sup.refund"}
+{"id": "refund-335", "input": "can you help me seeing in what cases can I request refunds?", "expect_rule": "sup.refund"}
+{"id": "refund-336", "input": "help me seeing in which situations can I ask for refunds", "expect_rule": "sup.refund"}
+{"id": "refund-337", "input": "want assistance to check how long refunds take", "expect_rule": "sup.refund"}
+{"id": "refund-338", "input": "i have got to check ur money back guarantee how do i do it", "expect_rule": "sup.refund"}
+{"id": "refund-339", "input": "I want assistance checking how long refunds take", "expect_rule": "sup.refund"}
+{"id": "refund-340", "input": "assistance seeing in what cases can i request reimbursements", "expect_rule": "sup.refund"}
+{"id": "refund-341", "input": "I am trying to see in what cases can I request a refund", "expect_rule": "sup.refund"}
+{"id": "refund-342", "input": "help seeing in what situations can I request reimbursements", "expect_rule": "sup.refund"}
+{"id": "refund-343", "input": "is it possible to see in what cases can I request refunds?", "expect_rule": "sup.refund"}
+{"id": "refund-344", "input": "wanna check ur refund policy i need help", "expect_rule": "sup.refund"}
+{"id": "refund-345", "input": "i need help seeing in what cases can i ask for my money back", "expect_rule": "sup.refund"}
+{"id": "refund-346", "input": "I have got to see your money back policy, how can I do it?", "expect_rule": "sup.refund"}
+{"id": "refund-347", "input": "can you help me check in which cases can I ask for refunds?", "expect_rule": "sup.refund"}
+{"id": "refund-348", "input": "see in what situations can I request a reimbursement", "expect_rule": "sup.refund"}
+{"id": "refund-349", "input": "wanna check in what cases can i ask to be reimbursed", "expect_rule": "sup.refund"}
+{"id": "refund-350", "input": "can uhelp me to see in which cases can i ask to be refunded", "expect_rule": "sup.refund"}
+{"id": "refund-351", "input": "help me see in what cases can I ask to be reimbursed", "expect_rule": "sup.refund"}
+{"id": "refund-352", "input": "how can I check your reimbursement policy?", "expect_rule": "sup.refund"}
+{"id": "refund-353", "input": "I have to see your refund policy, can you help me?", "expect_rule": "sup.refund"}
+{"id": "refund-354", "input": "can I see in which cases can I ask to be refunded?", "expect_rule": "sup.refund"}
+{"id": "refund-355", "input": "I try to check in which cases can I ask to be reimbursed", "expect_rule": "sup.refund"}
+{"id": "refund-356", "input": "could you show me in what situations can I ask for refunds?", "expect_rule": "sup.refund"}
+{"id": "refund-357", "input": "can I check in what cases can I ask to be reimbursed?", "expect_rule": "sup.refund"}
+{"id": "refund-358", "input": "need assistance to check in what cases can i request refunds", "expect_rule": "sup.refund"}
+{"id": "refund-359", "input": "help me check your money bck guarantee", "expect_rule": "sup.refund"}
+{"id": "feedback-360", "input": "I don't know how to make a complaint against your company", "expect_rule": "sup.feedback"}
+{"id": "feedback-361", "input": "the experience with your service was bad, file a reclamation", "expect_rule": "sup.feedback"}
+{"id": "feedback-362", "input": "help me lodge a consumer claim against ur organization", "expect_rule": "sup.feedback"}
+{"id": "feedback-363", "input": "I don't know how to make a consumer reclamation", "expect_rule": "sup.feedback"}
+{"id": "feedback-364", "input": "i have to make a claim against ur business", "expect_rule": "sup.feedback"}
+{"id": "feedback-365", "input": "I need assistance to make a consumre reclamation", "expect_rule": "sup.feedback"}
+{"id": "feedback-366", "input": "I don't know how I can make a claim against your business", "expect_rule": "sup.feedback"}
+{"id": "feedback-367", "input": "help to lodge a claim against your organization", "expect_rule": "sup.feedback"}
+{"id": "feedback-368", "input": "help filing a damn customer reclamation", "expect_rule": "sup.feedback"}
+{"id": "feedback-369", "input": "I want help to lodge an complaint against your company", "expect_rule": "sup.feedback"}
+{"id": "feedback-370", "input": "i dont know how i can lodge a claim", "expect_rule": "sup.feedback"}
+{"id": "feedback-371", "input": "I'm  calling to make a claim against ur company", "expect_rule": "sup.feedback"}
+{"id": "feedback-372", "input": "want assistance to lodge a reclamation against ur business", "expect_rule": "sup.feedback"}
+{"id": "feedback-373", "input": "want help filiong a consumer claim", "expect_rule": "sup.feedback"}
+{"id": "feedback-374", "input": "I need assistance to lodge a complaint against your company", "expect_rule": "sup.feedback"}
+{"id": "feedback-375", "input": "i need help to lodge an complaint against ur company", "expect_rule": "sup.feedback"}
+{"id": "feedback-376", "input": "lodge reclamtaion against ur business", "expect_rule": "sup.feedback"}
+{"id": "feedback-377", "input": "I have got to make a customer claim against your business", "expect_rule": "sup.feedback"}
+{"id": "feedback-378", "input": "I am calling to make a complaint against your company", "expect_rule": "sup.feedback"}
+{"id": "feedback-379", "input": "help me lodge a customer reclamation against your business", "expect_rule": "sup.feedback"}
+{"id": "feedback-380", "input": "i do not know how to lodge a consumer complaint", "expect_rule": "sup.feedback"}
+{"id": "feedback-381", "input": "I want assistance to make an customer reclamation", "expect_rule": "sup.feedback"}
+{"id": "feedback-382", "input": "lodge consumer reclamation", "expect_rule": "sup.feedback"}
+{"id": "feedback-383", "input": "can you help me lodging a complaint against your company?", "expect_rule": "sup.feedback"}
+{"id": "feedback-384", "input": "what do I have to do to lodge a complaint?", "expect_rule": "sup.feedback"}
+{"id": "feedback-385", "input": "I am unhappy with your service, I have to file a reclamation", "expect_rule": "sup.feedback"}
+{"id": "feedback-386", "input": "i need assistance to file a complaint", "expect_rule": "sup.feedback"}
+{"id": "feedback-387", "input": "what do I need to do to make a customer reclamation?", "expect_rule": "sup.feedback"}
+{"id": "feedback-388", "input": "where do I file a claim against your company?", "expect_rule": "sup.feedback"}
+{"id": "feedback-389", "input": "I don't know what to do to lodge a complaint", "expect_rule": "sup.feedback"}
+{"id": "feedback-390", "input": "make customer claim against your organization", "expect_rule": "sup.feedback"}
+{"id": "feedback-391", "input": "I have to make a claim", "expect_rule": "sup.feedback"}
+{"id": "feedback-392", "input": "I call to lodge a consumer reclamation against your business", "expect_rule": "sup.feedback"}
+{"id": "feedback-393", "input": "I don't know what I have to do to file a customer claim", "expect_rule": "sup.feedback"}
+{"id": "feedback-394", "input": "could i file a revlamation against ur organization", "expect_rule": "sup.feedback"}
+{"id": "feedback-395", "input": "how can I make a complaint against your company?", "expect_rule": "sup.feedback"}
+{"id": "feedback-396", "input": "what do I have to do to file a claim?", "expect_rule": "sup.feedback"}
+{"id": "feedback-397", "input": "my experience with uhas been bad i wanna make a bloody claim", "expect_rule": "sup.feedback"}
+{"id": "feedback-398", "input": "how can i make a customer complaint against ur organization", "expect_rule": "sup.feedback"}
+{"id": "feedback-399", "input": "lodging consumer claim against your company", "expect_rule": "sup.feedback"}
+{"id": "feedback-400", "input": "I want help to file a complaint against your organization", "expect_rule": "sup.feedback"}
+{"id": "feedback-401", "input": "I want to file a damn consumer claim, how can I do it?", "expect_rule": "sup.feedback"}
+{"id": "feedback-402", "input": "want assistance to lodge a claimn against ur organization", "expect_rule": "sup.feedback"}
+{"id": "feedback-403", "input": "how to make a consumer claim against ur company", "expect_rule": "sup.feedback"}
+{"id": "feedback-404", "input": "i dont know what to do to make a complaint", "expect_rule": "sup.feedback"}
+{"id": "feedback-405", "input": "wanna lodge a consumer reclamation against ur company", "expect_rule": "sup.feedback"}
+{"id": "feedback-406", "input": "I have to file a consumer complaint", "expect_rule": "sup.feedback"}
+{"id": "feedback-407", "input": "i need assistance filing a consumer claim against ur company", "expect_rule": "sup.feedback"}
+{"id": "feedback-408", "input": "help to make a claim against your company", "expect_rule": "sup.feedback"}
+{"id": "feedback-409", "input": "I want help to lodge a consumer claim", "expect_rule": "sup.feedback"}
+{"id": "feedback-410", "input": "how do i lodge a consumer complaint", "expect_rule": "sup.feedback"}
+{"id": "feedback-411", "input": "help lodging a customer complaint", "expect_rule": "sup.feedback"}
+{"id": "feedback-412", "input": "assistance to file a reclamation", "expect_rule": "sup.feedback"}
+{"id": "feedback-413", "input": "i need hepl to lodge a consumer reclamation", "expect_rule": "sup.feedback"}
+{"id": "feedback-414", "input": "I would like to make a bloody complaint, could you help me?", "expect_rule": "sup.feedback"}
+{"id": "feedback-415", "input": "I call to makle a customer claim against your business", "expect_rule": "sup.feedback"}
+{"id": "feedback-416", "input": "help to make a complaint", "expect_rule": "sup.feedback"}
+{"id": "feedback-417", "input": "I'm not happy with ur service need help to file a complaint", "expect_rule": "sup.feedback"}
+{"id": "feedback-418", "input": "want help to make a consumer complaint against ur company", "expect_rule": "sup.feedback"}
+{"id": "feedback-419", "input": "where can i make a consumer claim against ur organization", "expect_rule": "sup.feedback"}
+{"id": "contact-420", "input": "see what hours i can reach customer service", "expect_rule": "sup.contact"}
+{"id": "contact-421", "input": "how to see what hours i can contact customer service", "expect_rule": "sup.contact"}
+{"id": "contact-422", "input": "I do not know what to do to call customer assistance", "expect_rule": "sup.contact"}
+{"id": "contact-423", "input": "I need assistance talkig to fucking customer support", "expect_rule": "sup.contact"}
+{"id": "contact-424", "input": "want help talking to customer service", "expect_rule": "sup.contact"}
+{"id": "contact-425", "input": "help me to see at what time customer support available is", "expect_rule": "sup.contact"}
+{"id": "contact-426", "input": "help to see what hours i can reach customer assistance", "expect_rule": "sup.contact"}
+{"id": "contact-427", "input": "help me seeing what hours I can call customer support", "expect_rule": "sup.contact"}
+{"id": "contact-428", "input": "I am trying to see what hours I can reach customer service", "expect_rule": "sup.contact"}
+{"id": "contact-429", "input": "assistance seeing at what time customer support available is", "expect_rule": "sup.contact"}
+{"id": "contact-430", "input": "i need assistance tospeak with fucking customer support", "expect_rule": "sup.contact"}
+{"id": "contact-431", "input": "i need help seeing what hours customer support available is", "expect_rule": "sup.contact"}
+{"id": "contact-432", "input": "I want to see at what time I can call customer assistance", "expect_rule": "sup.contact"}
+{"id": "contact-433", "input": "assistance checking what hours I can call customer support", "expect_rule": "sup.contact"}
+{"id": "contact-434", "input": "how to see what hours I can contact customer service?", "expect_rule": "sup.contact"}
+{"id": "contact-435", "input": "how to see at what time customer service available is?", "expect_rule": "sup.contact"}
+{"id": "contact-436", "input": "help me contacting customer assistance", "expect_rule": "sup.contact"}
+{"id": "contact-437", "input": "do you have a free phone no to speak with customer service?", "expect_rule": "sup.contact"}
+{"id": "contact-438", "input": "where can I see what hours I can reach customer assistance?", "expect_rule": "sup.contact"}
+{"id": "contact-439", "input": "I want to check at what time I can reach customer serfvice", "expect_rule": "sup.contact"}
+{"id": "contact-440", "input": "I have got to contact customer assistance, I need help", "expect_rule": "sup.contact"}
+{"id": "contact-441", "input": "help to check what hours I can reach customer support", "expect_rule": "sup.contact"}
+{"id": "contact-442", "input": "I have got to talk with customer assistance, how to do it?", "expect_rule": "sup.contact"}
+{"id": "contact-443", "input": "I need help to check what hours I can call customer service", "expect_rule": "sup.contact"}
+{"id": "contact-444", "input": "see at what time I can contact customer service", "expect_rule": "sup.contact"}
+{"id": "contact-445", "input": "how could I get in touch with fucking customer service?", "expect_rule": "sup.contact"}
+{"id": "contact-446", "input": "I do not know how to call customer service", "expect_rule": "sup.contact"}
+{"id": "contact-447", "input": "check at what time i can get in touch with customer service", "expect_rule": "sup.contact"}
+{"id": "contact-448", "input": "talk to customer assistance", "expect_rule": "sup.contact"}
+{"id": "contact-449", "input": "i dont know how to speak with customer service", "expect_rule": "sup.contact"}
+{"id": "contact-450", "input": "help me  see what hours customer support available is", "expect_rule": "sup.contact"}
+{"id": "contact-451", "input": "i have to call customer assistance how to do ti", "expect_rule": "sup.contact"}
+{"id": "contact-452", "input": "can I see what hours I can reach customer assistance ?", "expect_rule": "sup.contact"}
+{"id": "contact-453", "input": "help me check what hours i can contact customer service", "expect_rule": "sup.contact"}
+{"id": "contact-454", "input": "i hae to talk to customer support i need help", "expect_rule": "sup.contact"}
+{"id": "contact-455", "input": "can i check at what time customer service available is", "expect_rule": "sup.contact"}
+{"id": "contact-456", "input": "I want to see at what time customer service available is", "expect_rule": "sup.contact"}
+{"id": "contact-457", "input": "can you help me to speak with customer service?", "expect_rule": "sup.contact"}
+{"id": "contact-458", "input": "i haqve to see at what time i can contact customer service", "expect_rule": "sup.contact"}
+{"id": "contact-459", "input": "can I check at what time I can reach customer service?", "expect_rule": "sup.contact"}
+{"id": "contact-460", "input": "where do I see what hours I can reach customer assistance?", "expect_rule": "sup.contact"}
+{"id": "contact-461", "input": "I want to contact customer support, could you help me?", "expect_rule": "sup.contact"}
+{"id": "contact-462", "input": "help me check what hours I can contact customer support", "expect_rule": "sup.contact"}
+{"id": "contact-463", "input": "what do I need to do to speak to customer service?", "expect_rule": "sup.contact"}
+{"id": "contact-464", "input": "how could I get in touch with customer support?", "expect_rule": "sup.contact"}
+{"id": "contact-465", "input": "i do not know what to do to speak to customer service", "expect_rule": "sup.contact"}
+{"id": "contact-466", "input": "I want help to see aat what time I can call customer support", "expect_rule": "sup.contact"}
+{"id": "contact-467", "input": "i try to speak with customer support", "expect_rule": "sup.contact"}
+{"id": "contact-468", "input": "want help to contact customer service", "expect_rule": "sup.contact"}
+{"id": "contact-469", "input": "can you show me at what time I can reach customer service?", "expect_rule": "sup.contact"}
+{"id": "contact-470", "input": "how could I call customer service?", "expect_rule": "sup.contact"}
+{"id": "contact-471", "input": "can you help me talking with customer assistance?", "expect_rule": "sup.contact"}
+{"id": "contact-472", "input": "I need to see what hours I can contact customer support", "expect_rule": "sup.contact"}
+{"id": "contact-473", "input": "can I talk to customer uspport?", "expect_rule": "sup.contact"}
+{"id": "contact-474", "input": "could you show me what hours I can contact customer support?", "expect_rule": "sup.contact"}
+{"id": "contact-475", "input": "I want to check at what time I can call customer assistance", "expect_rule": "sup.contact"}
+{"id": "contact-476", "input": "where can I see what hours I can reach customer support?", "expect_rule": "sup.contact"}
+{"id": "contact-477", "input": "do you have a mail to get in touch with cusomer assistance?", "expect_rule": "sup.contact"}
+{"id": "contact-478", "input": "I try to see what hours customer service aailable is", "expect_rule": "sup.contact"}
+{"id": "contact-479", "input": "do you have a free number to talk to customer assistance?", "expect_rule": "sup.contact"}
+{"id": "account-480", "input": "I haven't signed up yet, help me to create a pro account", "expect_rule": "sup.account"}
+{"id": "account-481", "input": "i do not have a {{Account Type}} account want help signing up", "expect_rule": "sup.account"}
+{"id": "account-482", "input": "create gold account", "expect_rule": "sup.account"}
+{"id": "account-483", "input": "I want to know  more about opening {{Account Type}} accounts", "expect_rule": "sup.account"}
+{"id": "account-484", "input": "i do not know what i have to do to create a standard account", "expect_rule": "sup.account"}
+{"id": "account-485", "input": "I need information about opening a {{Account Type}} account", "expect_rule": "sup.account"}
+{"id": "account-486", "input": "open another freemium account for mum", "expect_rule": "sup.account"}
+{"id": "account-487", "input": "open premium account", "expect_rule": "sup.account"}
+{"id": "account-488", "input": "i havent signed up yet how do i open a {{Account Type}} account wirh you", "expect_rule": "sup.account"}
+{"id": "account-489", "input": "what do i have to do to open a {{Account Category}} account", "expect_rule": "sup.account"}
+{"id": "account-490", "input": "Iam looking for information about opening a {{Account Category}} account", "expect_rule": "sup.account"}
+{"id": "account-491", "input": "can ya help me to create a platinum account for my fiance", "expect_rule": "sup.account"}
+{"id": "account-492", "input": "open a {{Account Category}} account for my dad", "expect_rule": "sup.account"}
+{"id": "account-493", "input": "I have not signed up, help opening a {{Account Category}} account", "expect_rule": "sup.account"}
+{"id": "account-494", "input": "new {{Account Category}} acount", "expect_rule": "sup.account"}
+{"id": "account-495", "input": "another standard accounmt for father", "expect_rule": "sup.account"}
+{"id": "account-496", "input": "can you help me create a premium account?", "expect_rule": "sup.account"}
+{"id": "account-497", "input": "give me information about opening {{Account Type}} accounts", "expect_rule": "sup.account"}
+{"id": "account-498", "input": "i dont know how i can create a freemium account", "expect_rule": "sup.account"}
+{"id": "account-499", "input": "help me opening a pro account for my fiance", "expect_rule": "sup.account"}
+{"id": "account-500", "input": "create new gold account", "expect_rule": "sup.account"}
+{"id": "account-501", "input": "open gold account for wife", "expect_rule": "sup.account"}
+{"id": "account-502", "input": "I want to open a {{Account Type}} account for my son, how can I do it?", "expect_rule": "sup.account"}
+{"id": "account-503", "input": "I want assistance to create a gold account for my daughter", "expect_rule": "sup.account"}
+{"id": "account-504", "input": "I habe problems with creating a {{Account Type}} account", "expect_rule": "sup.account"}
+{"id": "account-505", "input": "I have a question about opening {{Account Category}} accounts", "expect_rule": "sup.account"}
+{"id": "account-506", "input": "I want information about opening a {{Account Category}} account", "expect_rule": "sup.account"}
+{"id": "account-507", "input": "can I create a different bloody {{Account Type}} account for my father?", "expect_rule": "sup.account"}
+{"id": "account-508", "input": "i need information about opening platinum accounts", "expect_rule": "sup.account"}
+{"id": "account-509", "input": "I need help creating a premium account for my daughter", "expect_rule": "sup.account"}
+{"id": "account-510", "input": "I don't know how I can create a {{Account Type}} account for my dad", "expect_rule": "sup.account"}
+{"id": "account-511", "input": "I do not know what to do to create a {{Account Type}} account for my dad", "expect_rule": "sup.account"}
+{"id": "account-512", "input": "another freemium account for father", "expect_rule": "sup.account"}
+{"id": "account-513", "input": "where do I open a standard account?", "expect_rule": "sup.account"}
+{"id": "account-514", "input": "new bloody {{Account Type}} account for father", "expect_rule": "sup.account"}
+{"id": "account-515", "input": "I don't know how to open a freemium account", "expect_rule": "sup.account"}
+{"id": "account-516", "input": "iwant a freemium account for my husband open it", "expect_rule": "sup.account"}
+{"id": "account-517", "input": "I want help creating a new damn standard account", "expect_rule": "sup.account"}
+{"id": "account-518", "input": "help me create a {{Account Type}} account", "expect_rule": "sup.account"}
+{"id": "account-519", "input": "i want help to open a standard account for my dad", "expect_rule": "sup.account"}
+{"id": "account-520", "input": "opening new {{Account Category}} account", "expect_rule": "sup.account"}
+{"id": "account-521", "input": "information about opening {{Account Category}} accounts", "expect_rule": "sup.account"}
+{"id": "account-522", "input": "is it possible to create a freemium account?", "expect_rule": "sup.account"}
+{"id": "account-523", "input": "opneing new {{Account Type}} account for daughter", "expect_rule": "sup.account"}
+{"id": "account-524", "input": "how can i get information about creating a {{Account Type}} account", "expect_rule": "sup.account"}
+{"id": "account-525", "input": "I want astandard account, could I open it?", "expect_rule": "sup.account"}
+{"id": "account-526", "input": "I don't know what to do to create a pro account", "expect_rule": "sup.account"}
+{"id": "account-527", "input": "I want assistance creatinga standard account", "expect_rule": "sup.account"}
+{"id": "account-528", "input": "where can I get information about opening {{Account Category}} accounts?", "expect_rule": "sup.account"}
+{"id": "account-529", "input": "need assistance creating a freemium account", "expect_rule": "sup.account"}
+{"id": "account-530", "input": "how to open a premium account?", "expect_rule": "sup.account"}
+{"id": "account-531", "input": "I try to create a pro account for my daughter", "expect_rule": "sup.account"}
+{"id": "account-532", "input": "new {{Account Type}} acount", "expect_rule": "sup.account"}
+{"id": "account-533", "input": "i want help to create  a {{Account Category}} account", "expect_rule": "sup.account"}
+{"id": "account-534", "input": "opening new freemium account", "expect_rule": "sup.account"}
+{"id": "account-535", "input": "i need assistance creating a platinum account", "expect_rule": "sup.account"}
+{"id": "account-536", "input": "opdn {{Account Category}} account", "expect_rule": "sup.account"}
+{"id": "account-537", "input": "i have a problem with creating a freemium account", "expect_rule": "sup.account"}
+{"id": "account-538", "input": "new {{Account Type}} account", "expect_rule": "sup.account"}
+{"id": "account-539", "input": "how to open a different fucking {{Account Type}} account for my father?", "expect_rule": "sup.account"}
+{"id": "delivery-540", "input": "where do I see what options for delivery you offer?", "expect_rule": "sup.delivery"}
+{"id": "delivery-541", "input": "I would like to see what shipment methods I have, help me", "expect_rule": "sup.delivery"}
+{"id": "delivery-542", "input": "I have got to see the delivery methods, can I get some help?", "expect_rule": "sup.delivery"}
+{"id": "delivery-543", "input": "I have got to check the methods for delivery", "expect_rule": "sup.delivery"}
+{"id": "delivery-544", "input": "how can i get information about the options for delivery", "expect_rule": "sup.delivery"}
+{"id": "delivery-545", "input": "where do I see the shipment methods?", "expect_rule": "sup.delivery"}
+{"id": "delivery-546", "input": "can i place an oeder from {{Delivery City}}", "expect_rule": "sup.delivery"}
+{"id": "delivery-547", "input": "I do not know how I can see what options for delivery I have", "expect_rule": "sup.delivery"}
+{"id": "delivery-548", "input": "show the available shipment methods", "expect_rule": "sup.delivery"}
+{"id": "delivery-549", "input": "I want to see what shipment options I have, how do I do it?", "expect_rule": "sup.delivery"}
+{"id": "delivery-550", "input": "I would like to see what goddamn delivery options I have", "expect_rule": "sup.delivery"}
+{"id": "delivery-551", "input": "will you show me what shipping methods are available?", "expect_rule": "sup.delivery"}
+{"id": "delivery-552", "input": "I need help seeing the options for shipment", "expect_rule": "sup.delivery"}
+{"id": "delivery-553", "input": "is it possible to order from {{Delivery City}}?", "expect_rule": "sup.delivery"}
+{"id": "delivery-554", "input": "how to check the options for delivery?", "expect_rule": "sup.delivery"}
+{"id": "delivery-555", "input": "how can I check what shipment methods are available?", "expect_rule": "sup.delivery"}
+{"id": "delivery-556", "input": "I try to check what shipping methods are available", "expect_rule": "sup.delivery"}
+{"id": "delivery-557", "input": "i dont know how to see what methods for delivery i have", "expect_rule": "sup.delivery"}
+{"id": "delivery-558", "input": "d uship to {{Delivery City}}", "expect_rule": "sup.delivery"}
+{"id": "delivery-559", "input": "I have got to check what methods for delivery you offer", "expect_rule": "sup.delivery"}
+{"id": "delivery-560", "input": "I have got to see what methods for delivery I have", "expect_rule": "sup.delivery"}
+{"id": "delivery-561", "input": "find information about the shipping methods", "expect_rule": "sup.delivery"}
+{"id": "delivery-562", "input": "the shipment options", "expect_rule": "sup.delivery"}
+{"id": "delivery-563", "input": "I would like to check the delivery options, how to do it?", "expect_rule": "sup.delivery"}
+{"id": "delivery-564", "input": "shipmetns to {{Delivery City}}", "expect_rule": "sup.delivery"}
+{"id": "delivery-565", "input": "is it possible to place an order from {{Delivery Country}}?", "expect_rule": "sup.delivery"}
+{"id": "delivery-566", "input": "I have to check what shipping methods I can choose", "expect_rule": "sup.delivery"}
+{"id": "delivery-567", "input": "I want to know about the options for shipment", "expect_rule": "sup.delivery"}
+{"id": "delivery-568", "input": "could you help me see what methods for delivery are there?", "expect_rule": "sup.delivery"}
+{"id": "delivery-569", "input": "need assistance seeing what shipping methods I have", "expect_rule": "sup.delivery"}
+{"id": "delivery-570", "input": "is it plssible to order from {{Delivery Country}}?", "expect_rule": "sup.delivery"}
+{"id": "delivery-571", "input": "can I place an order from {{Delivery City}}?", "expect_rule": "sup.delivery"}
+{"id": "delivery-572", "input": "how to see the options for shipping?", "expect_rule": "sup.delivery"}
+{"id": "delivery-573", "input": "is it possible to place an order from {{Delivery City}}?", "expect_rule": "sup.delivery"}
+{"id": "delivery-574", "input": "deliverids to {{Delivery Country}}", "expect_rule": "sup.delivery"}
+{"id": "delivery-575", "input": "help me to see what shipping options are available", "expect_rule": "sup.delivery"}
+{"id": "delivery-576", "input": "can you tell me more about the methods for delivery?", "expect_rule": "sup.delivery"}
+{"id": "delivery-577", "input": "can i order frrom {{Delivery Country}}", "expect_rule": "sup.delivery"}
+{"id": "delivery-578", "input": "is it possible to ordet from {{Delivery Country}}", "expect_rule": "sup.delivery"}
+{"id": "delivery-579", "input": "is it possible to order from {{Delivery City}} ?", "expect_rule": "sup.delivery"}
+{"id": "delivery-580", "input": "do you deliver to {{Delivery City}} ?", "expect_rule": "sup.delivery"}
+{"id": "delivery-581", "input": "help me to check what delivery methods i can choose", "expect_rule": "sup.delivery"}
+{"id": "delivery-582", "input": "help seeing the delivery options", "expect_rule": "sup.delivery"}
+{"id": "delivery-583", "input": "I have to check what shipping options I have, I need help", "expect_rule": "sup.delivery"}
+{"id": "delivery-584", "input": "could you give me information about the shipment methods?", "expect_rule": "sup.delivery"}
+{"id": "delivery-585", "input": "need assistance seeing what delivery options are there", "expect_rule": "sup.delivery"}
+{"id": "delivery-586", "input": "i have to check what shipment options uoffer", "expect_rule": "sup.delivery"}
+{"id": "delivery-587", "input": "is it possible to order from {{Delivery City}}?", "expect_rule": "sup.delivery"}
+{"id": "delivery-588", "input": "I would like to know more about the options for shipment", "expect_rule": "sup.delivery"}
+{"id": "delivery-589", "input": "give me information about the shipping methods", "expect_rule": "sup.delivery"}
+{"id": "delivery-590", "input": "help me see the methods for shipment", "expect_rule": "sup.delivery"}
+{"id": "delivery-591", "input": "check the available shipping options", "expect_rule": "sup.delivery"}
+{"id": "delivery-592", "input": "shipments to {{Delivery City}}", "expect_rule": "sup.delivery"}
+{"id": "delivery-593", "input": "I am calling to see what delivery methods are available", "expect_rule": "sup.delivery"}
+{"id": "delivery-594", "input": "I want to see what shipment methods I can choose", "expect_rule": "sup.delivery"}
+{"id": "delivery-595", "input": "help seeing the methods for delivery", "expect_rule": "sup.delivery"}
+{"id": "delivery-596", "input": "where do I check what damn shipment options are available?", "expect_rule": "sup.delivery"}
+{"id": "delivery-597", "input": "help to see what delivery methods are available", "expect_rule": "sup.delivery"}
+{"id": "delivery-598", "input": "do you ship to {{Delivery City}}?", "expect_rule": "sup.delivery"}
+{"id": "delivery-599", "input": "can you help me see what shipping methods you offer?", "expect_rule": "sup.delivery"}
+{"id": "subscription-600", "input": "I cannot see the status of my newsletter subscription", "expect_rule": "sup.subscription"}
+{"id": "subscription-601", "input": "assistance seeing the status of my newsletter subscription", "expect_rule": "sup.subscription"}
+{"id": "subscription-602", "input": "I need help to cancel the corporate newsletter subscription", "expect_rule": "sup.subscription"}
+{"id": "subscription-603", "input": "where can I subscribe to your corporate newsletter?", "expect_rule": "sup.subscription"}
+{"id": "subscription-604", "input": "wanna sign up too the company newsletter i need help", "expect_rule": "sup.subscription"}
+{"id": "subscription-605", "input": "I need help canceling my subscription to the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-606", "input": "can I cancel my corporate newsletter subscription?", "expect_rule": "sup.subscription"}
+{"id": "subscription-607", "input": "I need to cancel my subscription to your newsletter, help me", "expect_rule": "sup.subscription"}
+{"id": "subscription-608", "input": "i cnt cancel my company newsletter subscription", "expect_rule": "sup.subscription"}
+{"id": "subscription-609", "input": "help to receive your newslettyer", "expect_rule": "sup.subscription"}
+{"id": "subscription-610", "input": "i dont know what i need to do to sign up to the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-611", "input": "I want to sign up to the newsletter, help me", "expect_rule": "sup.subscription"}
+{"id": "subscription-612", "input": "I have to sign up to the newsletter, I need help", "expect_rule": "sup.subscription"}
+{"id": "subscription-613", "input": "I don't know how I could unsubscribe to the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-614", "input": "where do I cancel my subscription to the company newsletter?", "expect_rule": "sup.subscription"}
+{"id": "subscription-615", "input": "I need to unsubscribe from the newsletter, how can I do it?", "expect_rule": "sup.subscription"}
+{"id": "subscription-616", "input": "can you help me receiving the company newsletter?", "expect_rule": "sup.subscription"}
+{"id": "subscription-617", "input": "I want to cancel my company newsletter subscription, help me", "expect_rule": "sup.subscription"}
+{"id": "subscription-618", "input": "I want help cancelling the newsletter subscripotion", "expect_rule": "sup.subscription"}
+{"id": "subscription-619", "input": "find information about my newsletter subscription", "expect_rule": "sup.subscription"}
+{"id": "subscription-620", "input": "can i cancel the bloody usbscription to ur newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-621", "input": "assistance cancelling the subscription to ur newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-622", "input": "i want assistance to cancel the newsletter subscription", "expect_rule": "sup.subscription"}
+{"id": "subscription-623", "input": "i do not know how i can unubscribe to the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-624", "input": "I have to subscribe to the newsletter, I need help", "expect_rule": "sup.subscription"}
+{"id": "subscription-625", "input": "I would like to cancel the subscription to the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-626", "input": "can I sign up to the damn newsletter?", "expect_rule": "sup.subscription"}
+{"id": "subscription-627", "input": "assistance to unsubscribe from the company newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-628", "input": "where can i sign up to the corporate newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-629", "input": "help unsubscribing from ur damnnewsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-630", "input": "I'd like to unsubscrie to the corporate newsletter help me", "expect_rule": "sup.subscription"}
+{"id": "subscription-631", "input": "find information about my subscription to ur newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-632", "input": "I am trying to sign up to your fucking newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-633", "input": "I cannot subscribe to youir newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-634", "input": "wanna subscribe to the bloody ndwsletter help me", "expect_rule": "sup.subscription"}
+{"id": "subscription-635", "input": "wanna know about cancelling the newsletter subscription", "expect_rule": "sup.subscription"}
+{"id": "subscription-636", "input": "I have tounsubscribe from the newsletter, help me", "expect_rule": "sup.subscription"}
+{"id": "subscription-637", "input": "I can't see the status of my subscription to your newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-638", "input": "i have to unsubscribe to ur corporate newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-639", "input": "how do I subscribe to the corporate newsletter?", "expect_rule": "sup.subscription"}
+{"id": "subscription-640", "input": "I want help cancelling my corporate newsletter subscription", "expect_rule": "sup.subscription"}
+{"id": "subscription-641", "input": "I try to unsubscribe to your company newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-642", "input": "help me canceling my subscription to the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-643", "input": "help me cancel my subscriptiopn to ur newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-644", "input": "need assistance subscribing tp the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-645", "input": "I do not know how to subscribe to the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-646", "input": "I am trying to unsubscribe from your company newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-647", "input": "i do not know what  i need to do to receive the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-648", "input": "how can I find information about my newsletter subscription?", "expect_rule": "sup.subscription"}
+{"id": "subscription-649", "input": "I can't unsubscribe from your company newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-650", "input": "I need assistance unsubscribing to the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-651", "input": "i cannot subscribe to the newsltter", "expect_rule": "sup.subscription"}
+{"id": "subscription-652", "input": "I need information about subscribing to your newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-653", "input": "I want help to sign up to your corporate newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-654", "input": "information about canceling my subscription to ur newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-655", "input": "I try tro subscribe to the newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-656", "input": "I have got to subscrie to the company newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-657", "input": "how do I receive your newsletter?", "expect_rule": "sup.subscription"}
+{"id": "subscription-658", "input": "how can i cancel the subscription to the company newsletter", "expect_rule": "sup.subscription"}
+{"id": "subscription-659", "input": "need to cancel the company newslettef subscription help me", "expect_rule": "sup.subscription"}

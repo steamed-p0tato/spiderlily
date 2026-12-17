@@ -1,0 +1,20 @@
+{
+  "dataset_rows": 26872,
+  "categories": 11,
+  "intents": 27,
+  "pack_rules": 11,
+  "eval_queries": 660,
+  "correct_hits": 604,
+  "false_positives": 15,
+  "escalations": 41,
+  "hit_rate_pct": 91.52,
+  "fp_rate_pct": 2.27,
+  "escalation_rate_pct": 6.21,
+  "latency_us_p50": 7,
+  "latency_us_p99": 16,
+  "cost_model": {
+    "spiderlily_usd_per_hit": 0.0,
+    "fin_usd_per_resolution": 0.99,
+    "chatbase_usd_per_message_overage": 0.04
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "accuracy": 0.9166666666666666,
+  "false_positive_rate": 0.0,
+  "abstention_rate": 0.06666666666666667,
+  "p50_latency_us": 4,
+  "p95_latency_us": 6,
+  "p99_latency_us": 10,
+  "top_failing_cases": [
+    {
+      "id": "order-43",
+      "turn_index": 0,
+      "input": "I bought the same item twice, cancel order {{Order Number}}",
+      "expect_rule": "sup.order",
+      "actual_escalate": true
+    },
+    {
+      "id": "cancel-124",
+      "turn_index": 0,
+      "input": "wannasee the cancellation penalties can uhelp me",
+      "expect_rule": "sup.cancel",
+      "actual_escalate": true
+    },
+    {
+      "id": "cancel-144",
+      "turn_index": 0,
+      "input": "where can I check the bloody cancellation penalties?",
+      "expect_rule": "sup.cancel",
+      "actual_escalate": true
+    },
+    {
+      "id": "cancel-149",
+      "turn_index": 0,
+      "input": "i need assistance to check the cancellation fee",
+      "expect_rule": "sup.cancel",
+      "actual_rule_id": "sup.payment",
+      "actual_escalate": false,
+      "actual_reply": "Of course! I appreciate your attempt to access the list of our available payment methods. Allow me to provide you with all the information you need to fulfill your query. Here's a comprehensive list o"
+    },
+    {
+      "id": "cancel-167",
+      "turn_index": 0,
+      "input": "I can't find the cancellation penalties, can you help me?",
+      "expect_rule": "sup.cancel",
+      "actual_escalate": true
+    }
+  ],
+  "total_cases": 660,
+  "total_turns": 660,
+  "passed_cases": 605,
+  "passed_turns": 605
+}
