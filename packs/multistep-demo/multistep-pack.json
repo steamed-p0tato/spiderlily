@@ -48,6 +48,15 @@
    }
   },
   {
+   "id": "ms.weather.reading",
+   "domain": "multistep",
+   "priority": 2000,
+   "topic": "weather",
+   "required_context": {"slots": ["tool_result_get_weather"]},
+   "triggers": {"keywords": ["raining", "reading", "latest", "temperature"], "avoid": ["poem", "joke"]},
+   "responses": ["Latest reading: {tool_result_get_weather}"]
+  },
+  {
    "id": "ms.weather.reset",
    "domain": "multistep",
    "priority": 2200,

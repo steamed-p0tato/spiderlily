@@ -51,6 +51,14 @@ impl Session {
         Ok(())
     }
 
+    /// Set a session slot directly (T7: lets clients inject a tool result
+    /// as `tool_result_<tool>` so context-gated branch rules can fire).
+    fn set_slot(&self, name: &str, value: &str) -> PyResult<()> {
+        let mut inner = self.inner.lock().map_err(|_| core_err("session lock poisoned"))?;
+        inner.slots.insert(name.to_string(), value.to_string());
+        Ok(())
+    }
+
     /// Number of recorded turns in this session.
     fn __len__(&self) -> PyResult<usize> {
         let inner = self.inner.lock().map_err(|_| core_err("session lock poisoned"))?;

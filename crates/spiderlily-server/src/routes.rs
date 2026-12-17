@@ -216,6 +216,40 @@ fn last_message_role(body: &serde_json::Value) -> Option<&str> {
         .as_str()
 }
 
+/// The trailing tool message's (tool_call_id, content) — T7.
+fn last_tool_message(body: &serde_json::Value) -> Option<(String, String)> {
+    let last = body.get("messages")?.as_array()?.last()?;
+    if last.get("role")?.as_str()? != "tool" {
+        return None;
+    }
+    let call_id = last.get("tool_call_id")?.as_str()?.to_string();
+    let content = match last.get("content")? {
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    Some((call_id, content))
+}
+
+/// The tool name that produced `call_id`, recovered from the assistant
+/// message carrying the matching `tool_calls` entry — T7.
+fn assistant_tool_name(body: &serde_json::Value, call_id: &str) -> Option<String> {
+    let messages = body.get("messages")?.as_array()?;
+    for m in messages {
+        let Some(tcs) = m.get("tool_calls").and_then(|t| t.as_array()) else {
+            continue; // messages without tool_calls are normal
+        };
+        for tc in tcs {
+            if tc.get("id").and_then(|i| i.as_str()) == Some(call_id) {
+                return tc
+                    .pointer("/function/name")
+                    .and_then(|n| n.as_str())
+                    .map(str::to_string);
+            }
+        }
+    }
+    None
+}
+
 fn last_user_message(body: &serde_json::Value) -> Option<String> {
     let messages = body.get("messages")?.as_array()?;
     messages.iter().rev().find_map(|m| {
@@ -399,7 +433,26 @@ async fn chat_completions(State(state): State<Arc<AppState>>, headers: HeaderMap
     // we asked for. Never pattern-match raw tool output as user text — send
     // the whole conversation straight to the upstream LLM (or return a clean
     // escalation payload when no upstream is configured).
+    //
+    // T7: BEFORE forwarding, store the result in the session slot
+    // `tool_result_<tool>` so context-gated branch rules can fire engine-side
+    // on later turns (required_context on that slot), no upstream needed.
     if last_message_role(&body) == Some("tool") {
+        let session_id = header(&headers, "x-session-id")
+            .map(str::to_string)
+            .or_else(|| body.get("user").and_then(|u| u.as_str()).map(str::to_string));
+        if let Some(session_id) = session_id {
+            if let Some((call_id, content)) = last_tool_message(&body) {
+                if let Some(tool_name) = assistant_tool_name(&body, &call_id) {
+                    if let Some((sid, mut session)) = tenant.checkout(Some(&session_id)) {
+                        let mut text = content;
+                        text.truncate(2048);
+                        session.slots.insert(format!("tool_result_{tool_name}"), text);
+                        tenant.checkin(&sid, session);
+                    }
+                }
+            }
+        }
         tenant.escalations.fetch_add(1, Ordering::Relaxed);
         return match chat_upstream_url(&headers, &tenant, None) {
             Some(url) if !url.trim().is_empty() => {

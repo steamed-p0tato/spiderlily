@@ -86,3 +86,21 @@ def test_sessionless_turn_degrades_not_errors_anti_e16():
     eng = new_engine()
     r = eng.respond("weather in mumbai", spiderlily.Session())
     assert r.tool_call is not None  # works stateless for step 1
+
+
+def test_branch_rule_fires_from_engine_side_tool_result_slot_t7():
+    """T7: after a tool-result continuation writes tool_result_get_weather,
+    the reading rule answers ENGINE-SIDE from the stored slot — no upstream.
+    (Session.set_slot mirrors what the server continuation now does.)"""
+    eng, s = new_engine(), spiderlily.Session()
+    s.set_slot("tool_result_get_weather", "Weather in Mumbai: 27.7°C, overcast")
+    r = eng.respond("is it raining? give me the latest", s)
+    assert not r.escalate
+    assert r.rule_id == "ms.weather.reading"
+    assert "27.7°C" in r.reply
+
+
+def test_branch_rule_stays_gated_without_tool_result_anti():
+    eng, s = new_engine(), spiderlily.Session()
+    r = eng.respond("is it raining? give me the latest", s)
+    assert r.escalate  # no tool_result slot: must not answer

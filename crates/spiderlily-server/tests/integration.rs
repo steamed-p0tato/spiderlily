@@ -655,3 +655,96 @@ async fn chat_completions_tool_result_continuation_forwards_upstream() {
     assert_eq!(body["object"], "spiderlily.escalation");
     assert_eq!(body["escalated"], true);
 }
+
+#[tokio::test]
+async fn tool_result_continuation_writes_session_slot_for_branch_rules() {
+    // T7: a tool-result continuation must write the result into a session
+    // slot `tool_result_<tool>` so a follow-up rule gated on that slot can
+    // fire ENGINE-SIDE (branch on prior tool output, no upstream needed).
+    let dir = temp_data_dir("t7-slot");
+    let srv = TestServer::boot(dir, None).await; // no upstream: continuation escalates
+    let pack = serde_json::json!({
+        "version": 1,
+        "rules": [
+            { "id": "orders.tool", "domain": "orders", "priority": 2000,
+              "triggers": { "phrases": ["track my order"],
+                            "regex": ["\\bord\\s*[0-9]{5}\\b"] },
+              "slot_extractors": [
+                  { "slot": "order_id", "pattern": "(?:ord\\s+)?([0-9]{5})", "group": 1 }],
+              "responses": [],
+              "tool_call": { "name": "get_order_status",
+                             "arguments": { "order_id": "{order_id}" },
+                             "required_slots": ["order_id"],
+                             "missing_slot_reply": "Which order id?" } },
+            { "id": "orders.result-note", "domain": "orders",
+              "required_context": { "slots": ["tool_result_get_order_status"] },
+              "triggers": { "keywords": ["status"] },
+              "responses": ["Latest tool reading: {tool_result_get_order_status}"] }
+        ]
+    });
+    assert_eq!(srv.deploy(&pack).await.0, 200);
+
+    // Step 1: emit the tool call on a named session.
+    let r = srv
+        .auth(srv.client.post(format!("{}/v1/chat/completions", srv.base)))
+        .header("X-Session-Id", "sess-t7")
+        .json(&chat_body("track my order ORD-12345"))
+        .send()
+        .await
+        .expect("step1");
+    assert_eq!(r.status().as_u16(), 200);
+    let body: serde_json::Value = r.json().await.expect("step1 json");
+    let call_id = body["choices"][0]["message"]["tool_calls"][0]["id"]
+        .as_str()
+        .expect("tool call id")
+        .to_string();
+
+    // Step 2: continuation with the tool result (no upstream: escalation JSON).
+    let continuation = serde_json::json!({
+        "model": "test-model",
+        "messages": [
+            { "role": "user", "content": "track my order ORD-12345" },
+            { "role": "assistant", "content": null, "tool_calls": [
+                { "id": call_id, "type": "function",
+                  "function": { "name": "get_order_status",
+                                "arguments": "{\"order_id\":\"12345\"}" } } ] },
+            { "role": "tool", "tool_call_id": call_id,
+              "content": "status: shipped, eta 2026-12-18" }
+        ]
+    });
+    let r = srv
+        .auth(srv.client.post(format!("{}/v1/chat/completions", srv.base)))
+        .header("X-Session-Id", "sess-t7")
+        .json(&continuation)
+        .send()
+        .await
+        .expect("step2");
+    assert_eq!(r.status().as_u16(), 200);
+
+    // Step 3: the branch rule now fires ENGINE-SIDE from the stored slot.
+    let r = srv
+        .auth(srv.client.post(format!("{}/v1/chat/completions", srv.base)))
+        .header("X-Session-Id", "sess-t7")
+        .json(&chat_body("what is my status"))
+        .send()
+        .await
+        .expect("step3");
+    assert_eq!(r.headers().get("x-spiderlily-hit").unwrap(), "true");
+    assert_eq!(r.headers().get("x-spiderlily-rule").unwrap(), "orders.result-note");
+    let body: serde_json::Value = r.json().await.expect("step3 json");
+    let content = body["choices"][0]["message"]["content"].as_str().unwrap();
+    assert!(content.contains("shipped, eta 2026-12-18"), "got: {content}");
+
+    // Anti-copy: without the continuation, the branch rule must NOT fire
+    // (fresh session: escalation payload, no hit header, no result rule).
+    let r = srv
+        .auth(srv.client.post(format!("{}/v1/chat/completions", srv.base)))
+        .header("X-Session-Id", "sess-t7-other")
+        .json(&chat_body("what is my status"))
+        .send()
+        .await
+        .expect("anti");
+    let anti: serde_json::Value = r.json().await.expect("anti json");
+    assert_eq!(anti["object"], "spiderlily.escalation");
+    assert_ne!(anti["rule_id"], "orders.result-note");
+}
