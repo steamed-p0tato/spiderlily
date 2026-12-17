@@ -68,11 +68,15 @@ impl TypoIndex {
         self.words.len()
     }
 
-    /// Conservative correction: `Some(word)` only when the token is
-    /// alphabetic, at least 4 chars, not already in the vocabulary, and
-    /// exactly one vocabulary word is one edit away.
+    /// Conservative correction: `Some(word)` only when the token is at least
+    /// 3 chars, carries at least one letter (pure digits are never touched:
+    /// order ids and amounts must survive), is not already in the vocabulary,
+    /// and exactly one vocabulary word is one edit away.
     pub fn correct(&self, token: &str) -> Option<String> {
-        if token.len() < 4 || !token.chars().all(|c| c.is_ascii_alphabetic()) || self.word_index.contains_key(token) {
+        if token.len() < 3
+            || !token.chars().any(|c| c.is_ascii_alphabetic())
+            || self.word_index.contains_key(token)
+        {
             return None;
         }
         let mut candidates: HashSet<u32> = HashSet::new();
@@ -98,11 +102,61 @@ impl TypoIndex {
             .collect();
         matched.sort_unstable();
         matched.dedup();
+        // Ambiguity tiebreak: dropped letters are the dominant typo class in
+        // real traffic ("opn"->"open", "kee"->"keen"). When several words are
+        // one edit away and exactly ONE is a pure one-letter insertion over
+        // the token, take it; otherwise stay conservative and refuse.
+        if matched.len() > 1 {
+            let insertions: Vec<&str> = matched
+                .iter()
+                .copied()
+                .filter(|w| {
+                    w.chars().count() == token.chars().count() + 1
+                        && delete_variants(w).iter().any(|d| d == token)
+                })
+                .collect();
+            if insertions.len() == 1 {
+                matched = insertions;
+            }
+        }
         if matched.len() == 1 {
-            Some(matched[0].to_string())
+            let w = matched[0];
+            // 3-char tokens only correct on a dropped-letter insertion
+            // ("opn" -> "open"); a substitution or transposition at this
+            // length is too collision-prone ("cat" must never become "bat").
+            if token.chars().count() == 3
+                && !(w.chars().count() == 4 && delete_variants(w).iter().any(|d| d == token))
+            {
+                return None;
+            }
+            Some(w.to_string())
         } else {
             None
         }
+    }
+
+    /// Split a concatenated token (a dropped space or hyphen inside a name:
+    /// "oddsapi", "valodata") into two vocabulary words. Conservative: the
+    /// token must be at least 6 chars and not itself a vocabulary word, every
+    /// split must yield halves of at least 3 chars, both halves must be
+    /// vocabulary words, and exactly one such split may exist.
+    pub fn split(&self, token: &str) -> Option<(String, String)> {
+        let chars: Vec<char> = token.chars().collect();
+        if chars.len() < 6 || self.word_index.contains_key(token) {
+            return None;
+        }
+        let mut found: Option<(String, String)> = None;
+        for cut in 3..=chars.len() - 3 {
+            let a: String = chars[..cut].iter().collect();
+            let b: String = chars[cut..].iter().collect();
+            if self.word_index.contains_key(&a) && self.word_index.contains_key(&b) {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some((a, b));
+            }
+        }
+        found
     }
 }
 
@@ -137,7 +191,14 @@ pub fn normalize_with_index(input: &str, index: &TypoIndex) -> Normalized {
                 fixes.push((token, corrected.clone()));
                 tokens.push(corrected);
             }
-            None => tokens.push(token),
+            None => match index.split(&token) {
+                Some((a, b)) => {
+                    fixes.push((token, format!("{a} {b}")));
+                    tokens.push(a);
+                    tokens.push(b);
+                }
+                None => tokens.push(token),
+            },
         }
     }
     let text = tokens.join(" ");
@@ -423,5 +484,75 @@ mod tests {
         for tok in ["flurbozanzibar", "quixoticjamboree", "wobblefratz", "snizzlequaf"] {
             assert_eq!(index.correct(tok), None, "{tok}");
         }
+    }
+
+    // ---- typo v2: alphanumeric correction + compound splits ----
+    // Failure classes from packs/api-registry/rust-eval-report.json (top_failing_cases):
+    // "bng2ltlong" (digit blocks the old all-alphabetic gate), "oddsapi"/"valodata"
+    // (concatenated names need a split, not an edit), "opn" (3 chars, under the old gate).
+
+    #[test]
+    fn corrects_alphanumeric_api_name() {
+        let idx = TypoIndex::new(["bng2latlong", "api", "key"]);
+        assert_eq!(idx.correct("bng2ltlong").as_deref(), Some("bng2latlong"));
+    }
+
+    #[test]
+    fn three_char_token_corrects_when_unique() {
+        let idx = TypoIndex::new(["open", "fmi", "data"]);
+        assert_eq!(idx.correct("opn").as_deref(), Some("open"));
+    }
+
+    #[test]
+    fn pure_digits_are_never_corrected() {
+        // order ids and amounts must survive normalization untouched.
+        let idx = TypoIndex::new(["1235"]);
+        assert_eq!(idx.correct("1234"), None);
+        assert_eq!(idx.correct("12a4"), None); // digits dominate: no letters -> refuse
+    }
+
+    #[test]
+    fn ambiguity_prefers_the_unique_dropped_letter_fix() {
+        // "opn" is one edit from both "open" (insertion) and "ops"
+        // (substitution): the dropped-letter reading wins.
+        let idx = TypoIndex::new(["open", "ops", "fmi", "data"]);
+        assert_eq!(idx.correct("opn").as_deref(), Some("open"));
+        let idx2 = TypoIndex::new(["keen", "key", "io"]);
+        assert_eq!(idx2.correct("kee").as_deref(), Some("keen"));
+        // two same-kind candidates still refuse
+        let idx3 = TypoIndex::new(["bat", "bad"]);
+        assert_eq!(idx3.correct("cat"), None);
+    }
+
+    #[test]
+    fn splits_a_concatenated_name_into_two_vocabulary_words() {
+        let idx = TypoIndex::new(["odds", "api", "key"]);
+        assert_eq!(idx.split("oddsapi"), Some(("odds".into(), "api".into())));
+        let idx2 = TypoIndex::new(["valo", "data"]);
+        assert_eq!(idx2.split("valodata"), Some(("valo".into(), "data".into())));
+    }
+
+    #[test]
+    fn ambiguous_or_short_splits_are_refused() {
+        // two valid splits -> refuse (conservative)
+        let idx = TypoIndex::new(["abcd", "efg", "abc", "defg"]);
+        assert_eq!(idx.split("abcdefg"), None);
+        // a vocabulary word is never split
+        let idx2 = TypoIndex::new(["catalog", "cat", "log"]);
+        assert_eq!(idx2.split("catalog"), None);
+        // halves under 3 chars cannot form a split
+        let idx3 = TypoIndex::new(["ap", "iodine", "api", "od"]);
+        assert_eq!(idx3.split("apiodine"), None);
+    }
+
+    #[test]
+    fn normalize_expands_split_and_corrected_tokens() {
+        let idx = TypoIndex::new(["odds", "api", "bng2latlong", "open", "data"]);
+        let n = normalize_with_index("does oddsapi need an api key", &idx);
+        assert!(n.tokens.contains(&"odds".to_string()) && n.tokens.contains(&"api".to_string()));
+        let n2 = normalize_with_index("bng2ltlong and opn data", &idx);
+        assert!(n2.tokens.contains(&"bng2latlong".to_string()), "{:?}", n2.tokens);
+        assert!(n2.tokens.contains(&"open".to_string()), "{:?}", n2.tokens);
+        assert!(n2.fixes.iter().any(|(a, b)| a == "opn" && b == "open"));
     }
 }
