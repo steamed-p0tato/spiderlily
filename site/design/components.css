@@ -1,0 +1,110 @@
+/* SpiderLily gen-UI component library — the components the engine emits.
+   Material-grade states in the SpiderLily palette. Rendered by
+   site/assets/gen-ui.js from rule `ui` trees; every class here is a
+   component the PACK can produce, nothing else. */
+
+/* ---- frame: the stage the tree lands in ---- */
+.gu-stage {
+  position: relative;
+  min-height: 320px;
+  background: var(--p-surface);
+  border: var(--border-1);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+.gu-stage[data-state="ROUTING"]::after {   /* T1 scan-line: one sweep, no spinner */
+  content: "";
+  position: absolute; inset-inline: 0; top: 0; height: 1px;
+  background: var(--c-det);
+  animation: gu-scan var(--t-scan) var(--e-out) 1 both;
+}
+@keyframes gu-scan { from { transform: translateY(0); opacity: 1; }
+                  to { transform: translateY(calc(var(--s-9) * 4)); opacity: 0; } }
+
+/* tree entrance: container frame first (T2) */
+.gu-tree { animation: gu-frame var(--t-exit) var(--e-out) both; padding: var(--s-5); display: grid; gap: var(--s-4); }
+.gu-tree > * { animation: gu-child calc(var(--t-exit) * 2) var(--e-out) both; animation-delay: calc(var(--i, 0) * var(--t-stagger) + var(--t-exit)); }
+@keyframes gu-frame { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gu-child { from { opacity: 0; transform: translateY(8px); clip-path: inset(0 0 100% 0); }
+                   to { opacity: 1; transform: none; clip-path: inset(0 0 -8% 0); } }
+
+/* ---- Card ---- */
+.gu-card { background: var(--p-surface-2); border: var(--border-1); border-radius: var(--radius); padding: var(--s-5); display: grid; gap: var(--s-3); }
+.gu-card__title { font: 500 var(--fs-md)/1.3 var(--font-display); letter-spacing: -0.01em; }
+.gu-card__meta { font: 400 var(--fs-sm)/1.4 var(--font-text); color: var(--p-muted); }
+
+/* ---- Form + Input ---- */
+.gu-form { display: grid; gap: var(--s-4); }
+.gu-field { display: grid; gap: var(--s-2); }
+.gu-field__label { font: 500 var(--fs-sm)/1 var(--font-text); color: var(--p-muted); }
+.gu-input {
+  font: 400 var(--fs-body)/1.4 var(--font-text); color: var(--p-ink);
+  background: var(--p-bg); border: var(--border-1); border-radius: var(--radius);
+  padding: var(--s-3) var(--s-4); min-height: 44px;
+}
+.gu-input::placeholder { color: var(--p-muted); }
+.gu-input:hover { border-color: var(--p-line-strong); }
+.gu-input:focus-visible { box-shadow: var(--focus-ring); }
+.gu-input[aria-invalid="true"] { border-color: var(--c-refuse); }
+.gu-field__error { font: 400 var(--fs-sm)/1.4 var(--font-text); color: var(--c-refuse); }
+.gu-input:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---- Button ---- */
+.gu-btn {
+  font: 500 var(--fs-body)/1 var(--font-text);
+  background: var(--c-det); color: var(--c-det-ink);
+  border: 1px solid transparent; border-radius: var(--radius);
+  padding: var(--s-3) var(--s-5); min-height: 44px; cursor: pointer;
+}
+.gu-btn:hover { filter: brightness(1.05); }
+.gu-btn:active { transform: translateY(1px); }
+.gu-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.gu-btn--ghost { background: transparent; color: var(--p-ink); border-color: var(--p-line-strong); }
+.gu-btn--danger { background: var(--c-refuse); color: var(--c-refuse-ink); }
+.gu-btn--busy { position: relative; color: transparent; }
+.gu-btn--busy::after { content: ""; position: absolute; inset: 0; margin: auto;
+  width: 14px; height: 14px; border: 2px solid var(--c-det-ink); border-right-color: transparent;
+  border-radius: 50%; animation: gu-spin 700ms linear infinite; }
+@keyframes gu-spin { to { transform: rotate(1turn); } }
+
+/* ---- Table ---- */
+.gu-table { width: 100%; border-collapse: collapse; font: 400 var(--fs-sm)/1.5 var(--font-text); }
+.gu-table th { font: 500 var(--fs-sm)/1 var(--font-mono); text-align: left; color: var(--p-muted);
+  border-bottom: 1px solid var(--p-line-strong); padding: var(--s-3) var(--s-4);
+  font-variant-numeric: tabular-nums; }
+.gu-table td { padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--p-line); }
+.gu-table td.n { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* ---- Chart frame (bars drawn by gen-ui.js from data props) ---- */
+.gu-chart { display: grid; gap: var(--s-3); }
+.gu-chart__svg { width: 100%; height: 160px; }
+.gu-chart__bar { fill: var(--c-det); }
+.gu-chart__bar--dim { fill: var(--p-surface-2); }
+.gu-chart__axis { font: 400 11px var(--font-mono); fill: var(--p-muted); }
+
+/* ---- StatusBadge (the color law, worn by the data) ---- */
+.gu-badge { display: inline-flex; align-items: center; gap: var(--s-2);
+  font: 500 var(--fs-mono-ui)/1 var(--font-mono); letter-spacing: .02em;
+  padding: var(--s-2) var(--s-3); border-radius: var(--radius); }
+.gu-badge--det { background: var(--c-det); color: var(--c-det-ink); }
+.gu-badge--model { background: var(--c-model); color: var(--c-model-ink); }
+.gu-badge--refuse { background: var(--c-refuse); color: var(--c-refuse-ink); }
+.gu-badge--quiet { background: var(--p-surface-2); color: var(--p-muted); border: var(--border-1); }
+
+/* ---- Picker (order/account selection) ---- */
+.gu-picker { display: grid; gap: var(--s-2); }
+.gu-picker__row { display: flex; align-items: center; gap: var(--s-3);
+  border: var(--border-1); border-radius: var(--radius); padding: var(--s-4);
+  cursor: pointer; background: var(--p-bg); }
+.gu-picker__row:hover { border-color: var(--p-line-strong); }
+.gu-picker__row[aria-checked="true"] { border-color: var(--c-det); box-shadow: var(--focus-ring); }
+.gu-picker__row:focus-visible { box-shadow: var(--focus-ring); }
+
+/* ---- empty / error / loading states of the stage ---- */
+.gu-empty { display: grid; place-content: center; min-height: inherit; gap: var(--s-3);
+  text-align: center; color: var(--p-muted); padding: var(--s-7); }
+.gu-empty__line { font: 400 var(--fs-body)/1.5 var(--font-text); }
+
+/* ledger + status strip live with the console in index.html (page-local),
+   not here: this file is only what the ENGINE emits. */

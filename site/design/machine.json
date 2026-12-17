@@ -1,0 +1,66 @@
+{
+  "$comment": "SpiderLily console state machine - single source of truth for gen-ui.js AND DESIGN.md. States, spatial block map, temporal choreography. Durations in ms; easing keys map to tokens.css.",
+  "spatial": {
+    "S1_status_strip": {
+      "contains": ["state_word", "latency_ledger"],
+      "ledger_capacity": 3,
+      "mobile_ledger_capacity": 1
+    },
+    "S2_stage": { "min_height_px": { "desktop": 320, "mobile": 260 }, "renders": "ui.tree" },
+    "S3_artifact_rail": { "default": "collapsed", "toggle_labels": ["show the artifact", "hide the artifact"], "mobile": "full-width sheet below stage" },
+    "S4_input_dock": { "chips": ["cancel my order 1234", "weather in mumbai", "convert 100 usd to inr", "write me a poem"], "submit": ["Enter", "arrow button"], "min_target_px": 44 }
+  },
+  "states": {
+    "IDLE": {
+      "strip": { "word": "IDLE", "tone": "quiet", "breathe_ms": 2000 },
+      "stage": "empty-state: 'Type anything. The panel will rebuild itself.'",
+      "exits": ["LISTENING"]
+    },
+    "LISTENING": {
+      "strip": { "word": "IDLE", "tone": "quiet" },
+      "enters_on": "input focus",
+      "exits": ["ROUTING"]
+    },
+    "ROUTING": {
+      "strip": { "word": "ROUTING", "tone": "det" },
+      "temporal": { "scan_line_ms": 120, "easing": "e-out", "input_locked": true },
+      "exits": ["RULE", "MODEL", "REFUSED", "BUDGET"]
+    },
+    "RULE": {
+      "strip": { "word": "RULE", "tone": "det" },
+      "temporal": {
+        "old_tree_exit_ms": 120,
+        "child_stagger_ms": 40,
+        "counter": { "style": "instant_snap", "hold_ms": 2500, "color": "det" },
+        "ledger_slide_ms": 160
+      },
+      "exits": ["ROUTING"]
+    },
+    "MODEL": {
+      "strip": { "word": "MODEL", "tone": "model", "flip_timing": "before tree arrival" },
+      "temporal": { "same_as": "RULE", "counter_color": "model", "arrival_window_ms": [300, 2000] },
+      "exits": ["ROUTING"]
+    },
+    "REFUSED": {
+      "strip": { "word": "REFUSED", "tone": "refuse" },
+      "stage": "honest-limit line + escalate arrow",
+      "exits": ["ROUTING"]
+    },
+    "BUDGET": {
+      "strip": { "word": "BUDGET", "tone": "refuse" },
+      "stage": "honest queued-for-mining line",
+      "exits": ["ROUTING"]
+    },
+    "ERROR": {
+      "strip": { "word": "OFFLINE", "tone": "refuse" },
+      "stage": "recovery line with retry button",
+      "exits": ["ROUTING"]
+    }
+  },
+  "beacon": {
+    "$comment": "every transition fires console_state {from,to,scenario,latency_us}; IDLE->LISTENING fires once per focus",
+    "event": "console_state"
+  },
+  "reduced_motion": { "collapse_ms": ["old_tree_exit_ms", "child_stagger_ms", "ledger_slide_ms", "scan_line_ms"], "keep": ["counter.hold_ms", "breathe_ms"] },
+  "scenarios_fixture": "site/assets/ui-pack-fixture.js mirrors packs/ui-demo/ui-pack.json rule-for-rule; escalate scenarios script 600/1400ms arrival so temporal blocks rehearse real timings pre-deploy"
+}

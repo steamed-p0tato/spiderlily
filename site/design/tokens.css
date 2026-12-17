@@ -1,0 +1,78 @@
+/* SpiderLily design tokens — single source of truth.
+   site/index.html and site/assets/gen-ui.js read the contract from here;
+   site/design/machine.json reads the motion numbers from :root custom props
+   by convention (durations/easings duplicated there for machine parsing). */
+:root {
+  /* ground */
+  --p-bg: #0f0f0f;
+  --p-surface: #1a1a1a;
+  --p-surface-2: #232323;      /* raised: stage frame, artifact rail */
+  --p-line: rgb(255 255 255 / .08);
+  --p-line-strong: rgb(255 255 255 / .14);
+
+  /* ink */
+  --p-ink: #ffffff;
+  --p-muted: #8f8f8f;          /* 5.9:1 on bg — body-secondary floor */
+  --p-faint: #6b6b6b;          /* decorative only, never text */
+
+  /* state colors = the product story */
+  --c-det: #dafa9c;            /* lime: deterministic, µs */
+  --c-det-ink: #0f0f0f;
+  --c-model: #e8b34b;          /* amber: the LLM answered, ms */
+  --c-model-ink: #141414;
+  --c-refuse: #ff6b5e;         /* red: refused / budget */
+  --c-refuse-ink: #140a09;
+
+  /* type */
+  --font-display: "Geist", system-ui, sans-serif;
+  --font-text: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.045em;
+  --measure: 68ch;
+
+  /* type scale (1.25 major third, display capped) */
+  --fs-xl: clamp(2.4rem, 5.2vw, 6rem);
+  --fs-lg: clamp(1.75rem, 3.4vw, 2.75rem);
+  --fs-md: 1.25rem;
+  --fs-body: 1rem;
+  --fs-sm: 0.875rem;
+  --fs-mono-ui: 0.8125rem;
+
+  /* space (4px base) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px;
+
+  /* shape */
+  --radius: 2px;               /* sharp world */
+  --border-1: 1px solid var(--p-line);
+
+  /* motion — the console is the page's whole motion budget */
+  --t-exit: 120ms;             /* T2 old-tree exit */
+  --t-stagger: 40ms;           /* T2 child stagger interval */
+  --t-slide: 160ms;            /* T4 ledger slide */
+  --t-scan: 120ms;             /* T1 scan-line sweep */
+  --t-hold: 2500ms;            /* T3 counter hold (information, not motion) */
+  --t-breathe: 2000ms;         /* T0 idle dot */
+  --e-out: cubic-bezier(0.16, 1, 0.3, 1);   /* exponential ease-out */
+
+  /* elevation — offset + blur only, never halos */
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px rgb(0 0 0 / .35);
+
+  /* focus + browser surfaces (the "built, not assembled" layer) */
+  --focus-ring: 0 0 0 1.5px var(--c-det);
+  --focus-offset: 2px;
+}
+
+/* browser surfaces themed from the palette — one place, whole site */
+::selection { background: var(--c-det); color: var(--p-bg); }
+:focus-visible { outline: none; box-shadow: var(--focus-ring); outline-offset: var(--focus-offset); }
+* { scrollbar-width: thin; scrollbar-color: var(--p-surface-2) transparent; }
+*::-webkit-scrollbar { width: 4px; height: 4px; }
+*::-webkit-scrollbar-thumb { background: var(--p-surface-2); }
+input, textarea { caret-color: var(--c-det); }
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-exit: 0ms; --t-stagger: 0ms; --t-slide: 0ms; --t-scan: 0ms; }
+  /* --t-hold stays: the hold is information, not motion */
+}

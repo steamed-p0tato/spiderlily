@@ -1,5 +1,19 @@
 # SpiderLily site — interaction design (DESIGN.md)
 
+Library: this file is the SPEC; `design/` is the IMPLEMENTATION SOURCE.
+- `design/tokens.css` — every token (ground, ink, state colors, type, space,
+  motion durations/easings, focus, browser surfaces). One source; the page
+  and the console read it.
+- `design/components.css` — the gen-UI component library (Card, Form, Input,
+  Button, Table, Chart, StatusBadge, Picker) with full states. This is what
+  the engine's `ui` trees render INTO — React/MUI-grade output, our palette.
+- `design/machine.json` — the console state machine, machine-readable:
+  spatial S-blocks, temporal T-blocks, transitions, beacon contract,
+  reduced-motion collapse list. gen-ui.js reads THIS file; this document
+  explains it. When they disagree, machine.json wins and this file is
+  corrected (impeccable co-update law: doc and library move together).
+- `../PRODUCT.md` — product context Impeccable loads before any design run.
+
 State: the static landing page (kit build, soot-pale-lime + Geist + sharp)
 is DONE as a poster. This document plans it as an INSTRUMENT: a state
 machine with spatial blocks (where things live and what they contain) and
