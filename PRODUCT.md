@@ -18,7 +18,7 @@ Run the quickstart: 3 commands, self-host, free OSS. Secondary: star the
 repo. There is no signup — the quickstart IS the funnel.
 
 ## Non-negotiable truths the design may never blur
-1. Numbers are digits and traceable to a runnable command (92.0 / 1.52 / 4µs;
+1. Numbers are digits and traceable to a runnable command (92.4 / 1.52 / 4µs;
    326.98ms billed baseline; 26,872-row corpus; 660 held-out).
 2. The color law: lime = deterministic, amber = model, red = refused/budget.
 3. Refusal is the feature. The honest-limits section is load-bearing.
