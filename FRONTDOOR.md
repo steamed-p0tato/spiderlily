@@ -46,16 +46,16 @@ tier-0 answered it and your LLM was never called.
 Every escalation is logged. Repeats prove which questions deserve rules;
 the learning loop (shadow-gated: `LearningCascade(shadow=True)`) promotes
 only the rules that answer correctly on repeated live traffic. The
-measured baseline on a public corpus: 91.7% tier-0 accuracy (605/660),
-1.7% wrong-answer rate (11/660 wrong-rule hits), 6.7% abstention and
-escalation, p99 6 µs (`tools/gtm-bench/`, rerun with one command). The decay
+measured baseline on a public corpus: 92.0% tier-0 accuracy (607/660),
+1.5% wrong-answer rate (10/660 wrong-rule hits), 6.5% abstention and
+escalation, p99 7 µs (`tools/gtm-bench/`, rerun with one command). The decay
 projection in the report is labeled as a projection.
 
 ## Safety property
 
 The tier-0 is built to abstain: below its confidence threshold it forwards
 instead of guessing. On the public support benchmark that kept wrong answers
-to 1.7% (11/660 wrong-rule hits) while 6.7% escalated; on the registry
+to 1.5% (10/660 wrong-rule hits) while 6.5% escalated; on the registry
 benchmark (`packs/api-registry/`) it had 0 wrong-rule hits and 30/30 bait
 queries abstained (0.0% false positives, measured with explicit
 `expect_escalate` bait cases).

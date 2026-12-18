@@ -6,7 +6,7 @@
 window.UI_PACK_FIXTURE = {
   rules: [
     {
-      id: "ui.order.cancel", tone: "det", latency_us: 3,
+      id: "ui.order.cancel", tone: "det", latency_us: 4,
       match: /\b(cancel|return)\b.*\b(order|purchase|item)\b|\border\b.*\bcancel\b/i,
       slots: m => { const o = m.match(/#?(\d{3,6})/); return o ? { order_id: o[1] } : {}; },
       reply: "Which order? I pulled up the ones on this account.",
@@ -17,7 +17,7 @@ window.UI_PACK_FIXTURE = {
       ] } }
     },
     {
-      id: "ui.weather", tone: "det", latency_us: 3,
+      id: "ui.weather", tone: "det", latency_us: 4,
       match: /\b(weather|rain|temperature|forecast)\b.*\b(in|at|for)\b|\bweather\b/i,
       slots: m => { const c = m.match(/\b(?:in|at|for|about)\s+([a-z]{3,20})/i); return c ? { city: c[1].replace(/^\w/, ch => ch.toUpperCase()) } : { city: "Mumbai" }; },
       reply: "Live reading for $city, pulled while the answer rendered.",
@@ -28,7 +28,7 @@ window.UI_PACK_FIXTURE = {
       ] } })
     },
     {
-      id: "ui.fx", tone: "det", latency_us: 3,
+      id: "ui.fx", tone: "det", latency_us: 4,
       match: /\b(convert|exchange|usd|inr|eur|gbp|forex|fx)\b/i,
       slots: m => { const a = m.match(/(\d+)\s*(usd|inr|eur|gbp)/i); return a ? { amount: a[1], pair: a[2].toUpperCase() } : { amount: "100", pair: "USD/INR" }; },
       reply: "$amount $pair at the live mid-rate.",
@@ -62,7 +62,7 @@ window.UI_PACK_FIXTURE = {
       ] } }
     },
     {
-      id: "ui.refuse.account", tone: "refuse", latency_us: 3,
+      id: "ui.refuse.account", tone: "refuse", latency_us: 4,
       match: /\b(my|my)\b.*\b(balance|account|password|subscription)\b|\baccount balance\b/i,
       reply: "Your balance lives in your account system — no rule can know it. Escalated to your LLM with the question attached.",
       ui: { op: "replace", target: "#gu-stage", tree: { t: "Card", props: { title: "Escalated", badge: { tone: "refuse", label: "REFUSED · 4µs" } }, children: [

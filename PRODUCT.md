@@ -3,7 +3,7 @@
 ## What this is
 SpiderLily: the free tier-0 in front of a support chatbot. Compiled rules
 answer the repeat questions at microsecond latency with its wrong answers printed
-(measured: 91.7% of a public support corpus, 1.67% wrong-rule, p50 3µs); anything the
+(measured: 91.7% of a public support corpus, 1.52% wrong-rule, p50 4µs); anything the
 rules cannot answer escalates to the owner's LLM (local LFM tier-1 tiny,
 tier-2 LFM3) with the same request shape. Responses may carry a `ui` block:
 the interface itself is part of the answer (deterministic generative UI).
@@ -18,7 +18,7 @@ Run the quickstart: 3 commands, self-host, free OSS. Secondary: star the
 repo. There is no signup — the quickstart IS the funnel.
 
 ## Non-negotiable truths the design may never blur
-1. Numbers are digits and traceable to a runnable command (91.7 / 1.67 / 3µs;
+1. Numbers are digits and traceable to a runnable command (92.0 / 1.52 / 4µs;
    326.98ms billed baseline; 26,872-row corpus; 660 held-out).
 2. The color law: lime = deterministic, amber = model, red = refused/budget.
 3. Refusal is the feature. The honest-limits section is load-bearing.

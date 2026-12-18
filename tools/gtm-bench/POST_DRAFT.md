@@ -63,10 +63,10 @@ held-out phrasings** the miner never saw.
 Measured by the pure-Rust binary (`lily --rules pack.json --eval evals.jsonl`,
 release build — no Python in the measured path):
 
-1. Accuracy: **91.7%** (605/660)
-2. Wrong-answer rate (false positives): **1.7%** (11/660 wrong-rule hits);
-   44 queries (**6.7%**) abstained and escalated instead of guessing
-3. Latency: p50 **3 µs**, p99 **6 µs** (single core, release build)
+1. Accuracy: **92.0%** (607/660)
+2. Wrong-answer rate (false positives): **1.5%** (10/660 wrong-rule hits);
+   43 queries (**6.5%**) abstained and escalated instead of guessing
+3. Latency: p50 **4 µs**, p99 **7 µs** (single core, release build)
 4. Rules: 11 (one per category), pack size ~6 KB
 
 Every wrong-by-silence is a ticket an LLM answers once, the learning loop

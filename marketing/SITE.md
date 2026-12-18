@@ -13,14 +13,14 @@
    your support bot." Hard fact line: "91.7% of questions answered in 3µs.
    Eleven wrong in 660. All printed."
 2. **The toll** — the money section: per-resolution bills vs $0. Stat trio:
-   91.7% answered / 1.67% wrong answers, printed / 3µs p50. One paragraph on caching:
+   92.0% answered / 1.52% wrong answers, printed / 4µs p50. One paragraph on caching:
    caches discount the calls you still make; this deletes the calls.
 3. **How it works** — 3 steps (frontdoor → same OpenAI API → misses forward +
    log). Real product UI: the chat exchange with x-spiderlily-hit headers.
 4. **The honest part** — what it refuses (account state, actions without
    slots, code generation). The trust section: abstention is the feature.
    Gartner 14% vs vendor 90% claims; we publish ours.
-5. **Benchmark** — the table (91.7/1.67/6.7 on 660 held-out; registry pack
+5. **Benchmark** — the table (92.0/1.52/6.5 on 660 held-out; registry pack
    97.2/0.0 on 30,493 rules; p50/p99) + the rerun command. Measured, rerunnable.
 6. **Close** — quickstart again + GitHub + "your bot keeps the hard questions."
 
@@ -69,7 +69,7 @@ buttons are verb + object ("Run the quickstart", "Star on GitHub").
 ### Benchmark
 - h2: "Measured on a public corpus, rerunnable in one command."
 - table: tier-0 accuracy 91.7% · false positives 0.0 · abstention 6.7% ·
-  p50 3µs · p99 6µs · corpus 660 held-out phrasings (Bitext, 26,872-row
+  p50 4µs · p99 7µs · corpus 660 held-out phrasings (Bitext, 26,872-row
   dataset) · protocol frozen before results.
 - code line: `lily --rules pack.json --eval evals.jsonl`
 
