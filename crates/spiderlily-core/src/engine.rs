@@ -250,6 +250,12 @@ pub struct Engine {
     /// retained groups at every load. Powers the context-aware ambiguity
     /// tiebreak; consulted only when a token is genuinely ambiguous.
     cooc: Cooc,
+    /// Vocabulary words the pack itself vouches for: members of multi-word
+    /// groups/phrases (the cooc pairs) plus words >=2 rules declare. Gates
+    /// typo correction (issue #12): a LONE keyword — a mined misspelling like
+    /// "nneed" — is never a correction target, so "need" is never inverted
+    /// into it. Empty = pack has no such structure: gate off. Not serialized.
+    support: HashSet<Box<str>>,
     threshold: f32,
     seed: Option<u64>,
 }
@@ -655,10 +661,12 @@ impl Engine {
             max_allof_phrase_words,
             typo_index: TypoIndex::new(vocab.iter().map(String::as_str)),
             cooc: Cooc::new(),
+            support: HashSet::new(),
             threshold: DEFAULT_THRESHOLD,
             seed: None,
         };
         engine.cooc = Self::build_cooc(&engine.rules, &engine.phrases);
+        engine.support = Self::build_support(&engine.keyword_index, &engine.allof_token_index, &engine.cooc);
         Ok(engine)
     }
 
@@ -700,6 +708,30 @@ impl Engine {
             }
         }
         cooc
+    }
+
+    /// Words the pack itself vouches for (issue #12 support gate): every
+    /// member of a cooc pair, plus every keyword/all_of token that >=2 rules
+    /// declare. A lone keyword — a mined misspelling like "nneed" — is absent
+    /// and therefore never a correction target.
+    fn build_support(
+        keyword_index: &HashMap<String, Vec<usize>>,
+        allof_token_index: &HashMap<String, Vec<usize>>,
+        cooc: &Cooc,
+    ) -> HashSet<Box<str>> {
+        let mut support: HashSet<Box<str>> = HashSet::new();
+        for (a, b) in cooc {
+            support.insert(a.clone());
+            support.insert(b.clone());
+        }
+        for index in [keyword_index, allof_token_index] {
+            for (token, owners) in index {
+                if owners.len() >= 2 {
+                    support.insert(token.clone().into_boxed_str());
+                }
+            }
+        }
+        support
     }
 
     /// Parse a pack from JSON text and compile it.
@@ -942,10 +974,12 @@ impl Engine {
             max_allof_phrase_words: pack.max_allof_phrase_words,
             typo_index: pack.typo_index,
             cooc: Cooc::new(),
+            support: HashSet::new(),
             threshold: DEFAULT_THRESHOLD,
             seed: None,
         };
         engine.cooc = Self::build_cooc(&engine.rules, &engine.phrases);
+        engine.support = Self::build_support(&engine.keyword_index, &engine.allof_token_index, &engine.cooc);
         Ok(engine)
     }
 
@@ -973,7 +1007,7 @@ impl Engine {
     /// Run one turn. See the module docs for the pipeline.
     pub fn respond(&self, session: &mut SessionMemory, input: &str) -> Response {
         let started = Instant::now();
-        let normalized = normalize_with_context(input, &self.typo_index, &self.cooc);
+        let normalized = normalize_with_context(input, &self.typo_index, &self.cooc, &self.support);
         let token_set: HashSet<&str> = normalized.tokens.iter().map(String::as_str).collect();
 
         // Per-turn phrase n-grams (once) drive avoid/all_of phrase indexes
@@ -1777,6 +1811,34 @@ mod tests {
         let mut s = SessionMemory::new();
         let r = e.respond(&mut s, "helo");
         assert_eq!(r.rule_id.as_deref(), Some("greeting.hello"));
+    }
+
+    /// Issue #12: a mined misspelling is a LONE keyword; the corrector must
+    /// never invert the correct word into it. Pre-fix, "assistance" was
+    /// corrected to "assikstance" and a safe abstain became a wrong answer.
+    #[test]
+    fn lone_misspelled_keyword_is_not_a_correction_target() {
+        // two rules so the pack has structure; the misspelling is declared by
+        // exactly one rule and pairs with nothing
+        let pack = r#"{"rules":[
+            {"id":"pay.methods","domain":"pay",
+             "triggers":{"keywords":["nneed","payment"],"phrases":["payment methods"]},
+             "responses":["methods"]},
+            {"id":"ship.track","domain":"ship",
+             "triggers":{"keywords":["track","parcel"],"phrases":["track parcel"]},
+             "responses":["track"]} ]}"#;
+        let e = engine(pack);
+        // the misspelling typed AS the misspelling still hits (it is in vocab)
+        let mut s1 = SessionMemory::new();
+        assert_eq!(e.respond(&mut s1, "i nneed payment").rule_id.as_deref(), Some("pay.methods"));
+        // the CORRECT word is never inverted into the lone misspelling
+        let mut s2 = SessionMemory::new();
+        let r = e.respond(&mut s2, "i need to track my parcel");
+        assert_eq!(r.rule_id.as_deref(), Some("ship.track"), "need must not become nneed");
+        // and with no other evidence the turn stays a safe abstain
+        let mut s3 = SessionMemory::new();
+        let r = e.respond(&mut s3, "i need help");
+        assert!(r.escalate, "no rule owns 'need' — abstain, don't guess");
     }
 
     #[test]
