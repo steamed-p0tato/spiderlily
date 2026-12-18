@@ -178,6 +178,24 @@ impl TypoIndex {
         }
         if matched.len() == 1 {
             let w = matched[0];
+            // Substitution refusal: a correction is for letter-count
+            // accidents (dropped/added letters) and adjacent transpositions.
+            // A wrong-letter guess is the weakest evidence class — it is
+            // where correct-word inversions live ("same" -> "name"
+            // disqualified the right rule on gtm order-43 via an avoid-list
+            // hit) — so it fires ONLY with contextual backing: a neighbor
+            // token that the pack itself pairs with the candidate. A pack
+            // with no co-structure (empty cooc) keeps legacy behavior, same
+            // as an empty support set.
+            if is_substitution(token, w)
+                && !cooc.is_empty()
+                && ![prev, next]
+                    .iter()
+                    .flatten()
+                    .any(|n| cooc.contains(&(w.to_string().into_boxed_str(), n.to_string().into_boxed_str())))
+            {
+                return None;
+            }
             // 3-char tokens only correct on a dropped-letter insertion
             // ("opn" -> "open"); a substitution or transposition at this
             // length is too collision-prone ("cat" must never become "bat").
@@ -418,6 +436,16 @@ fn expand_token(token: &str) -> Vec<String> {
         Some(words) => words.iter().map(|w| w.to_string()).collect(),
         None => vec![token.to_string()],
     }
+}
+
+/// True when `a` becomes `b` by replacing exactly one character (same
+/// length, one differing position, NOT an adjacent transposition). These are
+/// refused as typo corrections: a wrong-letter guess is where correct-word
+/// inversions live ("same" -> "name").
+fn is_substitution(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    a.len() == b.len()
+        && a.iter().zip(b.iter()).filter(|(x, y)| x != y).count() == 1
 }
 
 /// True if `a` becomes `b` with one insertion, deletion, substitution,
@@ -723,6 +751,49 @@ mod tests {
         assert_eq!(
             idx.correct_ctx("kee", None, Some("io"), &cooc, &support).as_deref(),
             Some("keen")
+        );
+    }
+
+    // ---- substitution refusal: a correction is for LETTER-COUNT accidents
+    // (dropped/added letters, adjacent transpositions) — never a wrong-letter
+    // guess. Substitutions are exactly where correct-word inversions live:
+    // "same" -> "name" (order-43: "name" sat in sup.order's avoid list and
+    // disqualified the right rule), "cat" -> "bat".
+
+    #[test]
+    fn substitutions_never_correct() {
+        let idx = TypoIndex::new(["name", "order"]);
+        let support = supported(&["name", "order"]);
+        // informed mode (the pack has co-structure): a unique, supported
+        // substitution is STILL refused without contextual backing
+        let cooc = pairs(&[("order", "purchase")]);
+        assert_eq!(idx.correct_ctx("same", None, None, &cooc, &support), None);
+        let idx2 = TypoIndex::new(["bat"]);
+        assert_eq!(
+            idx2.correct_ctx("cat", None, None, &pairs(&[("bat", "ball")]), &supported(&["bat"])),
+            None
+        );
+        // WITH backing it fires: "person" is a neighbor the pack pairs with "name"
+        let cooc2 = pairs(&[("name", "person")]);
+        assert_eq!(
+            idx.correct_ctx("same", Some("person"), None, &cooc2, &support).as_deref(),
+            Some("name")
+        );
+        // legacy mode (no co-structure): substitutions keep correcting —
+        // the context-less correct() has no information to be smarter with
+        assert_eq!(idx.correct("hxllo"), None); // "hello" not in this vocab
+        let idx3 = TypoIndex::new(["hello"]);
+        assert_eq!(idx3.correct("hxllo").as_deref(), Some("hello"));
+    }
+
+    #[test]
+    fn transpositions_still_correct() {
+        // an adjacent swap is a letter-order accident, not a wrong-letter guess
+        // (3-char tokens stay under the stricter insertion-only law)
+        let idx = TypoIndex::new(["there"]);
+        assert_eq!(
+            idx.correct_ctx("tehre", None, None, &HashSet::new(), &supported(&["there"])).as_deref(),
+            Some("there")
         );
     }
 

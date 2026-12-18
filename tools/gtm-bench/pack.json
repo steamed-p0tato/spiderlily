@@ -99,7 +99,11 @@
           "touch",
           "time",
           "speak",
-          "reach"
+          "reach",
+          "contact",
+          "service",
+          "call",
+          "customer"
         ],
         "phrases": [
           "customer support",
@@ -139,16 +143,18 @@
           "city",
           "choose",
           "calling",
-          "methods"
+          "methods",
+          "delivery"
         ],
         "phrases": [
           "delivery methods",
           "see delivery",
-          "methods offer"
+          "methods offer",
+          "shipping options",
+          "options for shipping"
         ],
         "avoid": [
           "payment",
-          "order",
           "number",
           "address",
           "account",
@@ -219,7 +225,10 @@
           "look",
           "37777",
           "quick",
-          "locate"
+          "locate",
+          "bill",
+          "lost",
+          "locating"
         ],
         "phrases": [
           "person name",
@@ -243,7 +252,8 @@
       },
       "responses": [
         "I understand your need to locate your bill with invoice number {{Invoice Number}}. Let me assist you with that. Please give me a moment to check our records and find the necessary information for you."
-      ]
+      ],
+      "confidence_weight": 1.15
     },
     {
       "id": "sup.order",
@@ -299,7 +309,10 @@
           "nneed",
           "methoids",
           "checking",
-          "assikstance"
+          "assikstance",
+          "pay",
+          "visa",
+          "paypal"
         ],
         "phrases": [
           "payment methods",
@@ -339,7 +352,9 @@
           "policy",
           "situations",
           "request",
-          "reimbursement"
+          "reimbursement",
+          "money",
+          "guarantee"
         ],
         "phrases": [
           "check cases",
@@ -433,7 +448,6 @@
           "delivery",
           "check",
           "withdrawal",
-          "see",
           "person"
         ]
       },
