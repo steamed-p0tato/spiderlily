@@ -1,23 +1,15 @@
 {
-  "accuracy": 0.9961538461538462,
+  "accuracy": 1.0,
   "false_positive_rate": 0.0,
   "false_positives": 0,
   "wrong_rule_hits": 0,
-  "abstention_rate": 0.11923076923076924,
-  "p50_latency_us": 324,
-  "p95_latency_us": 901,
-  "p99_latency_us": 1128,
-  "top_failing_cases": [
-    {
-      "id": "typo-33",
-      "turn_index": 0,
-      "input": "does kee io need an api key",
-      "expect_rule": "apis.needs-key.key.keen-io",
-      "actual_escalate": true
-    }
-  ],
+  "abstention_rate": 0.11538461538461539,
+  "p50_latency_us": 307,
+  "p95_latency_us": 890,
+  "p99_latency_us": 1150,
+  "top_failing_cases": [],
   "total_cases": 260,
   "total_turns": 260,
-  "passed_cases": 259,
-  "passed_turns": 259
+  "passed_cases": 260,
+  "passed_turns": 260
 }

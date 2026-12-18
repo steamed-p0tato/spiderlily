@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use aho_corasick::{AhoCorasick, MatchKind};
 use regex::{Regex, RegexSet};
 
-use crate::normalizer::{normalize_term, normalize_with_index, TypoIndex};
+use crate::normalizer::{normalize_term, normalize_with_context, Cooc, TypoIndex};
 use crate::{MemoryWrite, Rule, RulePack, SlotExtractor, ToolCallSpec, Triggers};
 
 /// Default abstention threshold: below this confidence, escalate.
@@ -245,6 +245,11 @@ pub struct Engine {
     max_allof_phrase_words: usize,
     /// SymSpell 1-delete index over the trigger vocabulary.
     typo_index: TypoIndex,
+    /// Neighbor co-occurrence pairs from the pack's own term groups
+    /// (all_of groups + phrase neighbors). Not serialized — rebuilt from the
+    /// retained groups at every load. Powers the context-aware ambiguity
+    /// tiebreak; consulted only when a token is genuinely ambiguous.
+    cooc: Cooc,
     threshold: f32,
     seed: Option<u64>,
 }
@@ -633,7 +638,7 @@ impl Engine {
             )
         };
 
-        Ok(Engine {
+        let mut engine = Engine {
             rules,
             phrase_automaton,
             phrase_owners,
@@ -649,9 +654,52 @@ impl Engine {
             max_avoid_phrase_words,
             max_allof_phrase_words,
             typo_index: TypoIndex::new(vocab.iter().map(String::as_str)),
+            cooc: Cooc::new(),
             threshold: DEFAULT_THRESHOLD,
             seed: None,
-        })
+        };
+        engine.cooc = Self::build_cooc(&engine.rules, &engine.phrases);
+        Ok(engine)
+    }
+
+    /// Neighbor co-occurrence pairs for the context-aware ambiguity
+    /// tiebreak: every pair of words inside one `all_of` group, plus adjacent
+    /// words of every phrase. Cheap to rebuild — consulted only when a token
+    /// is one edit from several vocabulary words.
+    fn build_cooc(rules: &[CompiledRule], phrases: &[String]) -> Cooc {
+        let mut cooc = Cooc::new();
+        let add = |a: &str, b: &str, cooc: &mut Cooc| {
+            if a != b {
+                cooc.insert((
+                    a.to_string().into_boxed_str(),
+                    b.to_string().into_boxed_str(),
+                ));
+                cooc.insert((
+                    b.to_string().into_boxed_str(),
+                    a.to_string().into_boxed_str(),
+                ));
+            }
+        };
+        for rule in rules {
+            for group in &rule.all_of_groups {
+                for i in 0..group.len() {
+                    for term_b in group.iter().skip(i + 1) {
+                        for wa in group[i].split_whitespace() {
+                            for wb in term_b.split_whitespace() {
+                                add(wa, wb, &mut cooc);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for phrase in phrases {
+            let words: Vec<&str> = phrase.split_whitespace().collect();
+            for pair in words.windows(2) {
+                add(pair[0], pair[1], &mut cooc);
+            }
+        }
+        cooc
     }
 
     /// Parse a pack from JSON text and compile it.
@@ -877,7 +925,7 @@ impl Engine {
                 trigger_count: pack.trigger_counts[i],
             });
         }
-        Ok(Engine {
+        let mut engine = Engine {
             rules,
             phrase_automaton,
             phrase_owners: pack.phrase_owners,
@@ -893,9 +941,12 @@ impl Engine {
             max_avoid_phrase_words: pack.max_avoid_phrase_words,
             max_allof_phrase_words: pack.max_allof_phrase_words,
             typo_index: pack.typo_index,
+            cooc: Cooc::new(),
             threshold: DEFAULT_THRESHOLD,
             seed: None,
-        })
+        };
+        engine.cooc = Self::build_cooc(&engine.rules, &engine.phrases);
+        Ok(engine)
     }
 
     /// Write this engine to `path` in `.lily` binary format.
@@ -922,7 +973,7 @@ impl Engine {
     /// Run one turn. See the module docs for the pipeline.
     pub fn respond(&self, session: &mut SessionMemory, input: &str) -> Response {
         let started = Instant::now();
-        let normalized = normalize_with_index(input, &self.typo_index);
+        let normalized = normalize_with_context(input, &self.typo_index, &self.cooc);
         let token_set: HashSet<&str> = normalized.tokens.iter().map(String::as_str).collect();
 
         // Per-turn phrase n-grams (once) drive avoid/all_of phrase indexes
