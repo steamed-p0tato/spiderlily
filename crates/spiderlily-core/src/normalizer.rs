@@ -22,6 +22,11 @@ pub struct Normalized {
     pub fixes: Vec<(String, String)>,
 }
 
+/// Neighbor co-occurrence pairs from the pack's own term groups, symmetric
+/// ((a,b) and (b,a) both present). Powers the context-aware ambiguity
+/// tiebreak in [`TypoIndex::correct_ctx`].
+pub type Cooc = HashSet<(Box<str>, Box<str>)>;
+
 /// SymSpell-style 1-delete index over the trigger vocabulary.
 ///
 /// Maps every 1-character deletion of every vocabulary word to those
@@ -73,6 +78,20 @@ impl TypoIndex {
     /// order ids and amounts must survive), is not already in the vocabulary,
     /// and exactly one vocabulary word is one edit away.
     pub fn correct(&self, token: &str) -> Option<String> {
+        self.correct_ctx(token, None, None, &HashSet::new())
+    }
+
+    /// [`correct`](Self::correct) with neighbor context: when several words
+    /// are one edit away and no insertion tiebreak decides, a candidate that
+    /// co-occurs (inside the pack's own term groups) with the previous or
+    /// next token wins — but only if exactly one candidate does.
+    pub fn correct_ctx(
+        &self,
+        token: &str,
+        prev: Option<&str>,
+        next: Option<&str>,
+        cooc: &HashSet<(Box<str>, Box<str>)>,
+    ) -> Option<String> {
         if token.len() < 3
             || !token.chars().any(|c| c.is_ascii_alphabetic())
             || self.word_index.contains_key(token)
@@ -117,6 +136,26 @@ impl TypoIndex {
                 .collect();
             if insertions.len() == 1 {
                 matched = insertions;
+            }
+        }
+        // Context tiebreak: a true ambiguity ("kee" between "keen" and
+        // "keep") is decided by the neighbors — the candidate that the pack
+        // itself pairs with the previous or next token wins, if only one does.
+        if matched.len() > 1 && (prev.is_some() || next.is_some()) {
+            let ctx: Vec<&str> = matched
+                .iter()
+                .copied()
+                .filter(|w| {
+                    [prev, next].iter().flatten().any(|n| {
+                        cooc.contains(&(
+                            w.to_string().into_boxed_str(),
+                            n.to_string().into_boxed_str(),
+                        ))
+                    })
+                })
+                .collect();
+            if ctx.len() == 1 {
+                matched = ctx;
             }
         }
         if matched.len() == 1 {
@@ -198,6 +237,38 @@ pub fn normalize_with_index(input: &str, index: &TypoIndex) -> Normalized {
                     tokens.push(b);
                 }
                 None => tokens.push(token),
+            },
+        }
+    }
+    let text = tokens.join(" ");
+    Normalized { text, tokens, fixes }
+}
+
+/// [`normalize_with_index`] with a neighbor co-occurrence map for the
+/// context-aware ambiguity tiebreak (see [`TypoIndex::correct_ctx`]).
+pub fn normalize_with_context(
+    input: &str,
+    index: &TypoIndex,
+    cooc: &HashSet<(Box<str>, Box<str>)>,
+) -> Normalized {
+    let basic = normalize_basic(input);
+    let mut tokens: Vec<String> = Vec::with_capacity(basic.len());
+    let mut fixes: Vec<(String, String)> = Vec::new();
+    for (i, token) in basic.iter().enumerate() {
+        let prev = if i > 0 { Some(basic[i - 1].as_str()) } else { None };
+        let next = basic.get(i + 1).map(|s| s.as_str());
+        match index.correct_ctx(token, prev, next, cooc) {
+            Some(corrected) => {
+                fixes.push((token.clone(), corrected.clone()));
+                tokens.push(corrected);
+            }
+            None => match index.split(token) {
+                Some((a, b)) => {
+                    fixes.push((token.clone(), format!("{a} {b}")));
+                    tokens.push(a);
+                    tokens.push(b);
+                }
+                None => tokens.push(token.clone()),
             },
         }
     }
@@ -522,6 +593,67 @@ mod tests {
         // two same-kind candidates still refuse
         let idx3 = TypoIndex::new(["bat", "bad"]);
         assert_eq!(idx3.correct("cat"), None);
+    }
+
+    // ---- context-aware tiebreak: neighbor tokens that co-occur with a
+    // candidate inside the pack's own term groups decide true ambiguities.
+    // The kee/keen/keep case: only the NEIGHBOR ("io") knows the answer.
+
+    fn pairs(pairs: &[(&str, &str)]) -> HashSet<(Box<str>, Box<str>)> {
+        let mut s = HashSet::new();
+        for (a, b) in pairs {
+            s.insert((a.to_string().into_boxed_str(), b.to_string().into_boxed_str()));
+            s.insert((b.to_string().into_boxed_str(), a.to_string().into_boxed_str()));
+        }
+        s
+    }
+
+    #[test]
+    fn context_pick_decides_a_true_ambiguity() {
+        let idx = TypoIndex::new(["keen", "keep", "io"]);
+        // both "keen" and "keep" are one insertion away from "kee": refuse alone
+        assert_eq!(idx.correct("kee"), None);
+        // "keen" co-occurs with the next token "io" -> keen wins
+        let cooc = pairs(&[("keen", "io")]);
+        assert_eq!(
+            idx.correct_ctx("kee", None, Some("io"), &cooc).as_deref(),
+            Some("keen")
+        );
+        // a pack where "keep" is the one that lives next to "io" flips the pick
+        let cooc2 = pairs(&[("keep", "io")]);
+        assert_eq!(
+            idx.correct_ctx("kee", None, Some("io"), &cooc2).as_deref(),
+            Some("keep")
+        );
+        // previous token works too
+        let cooc3 = pairs(&[("keen", "io")]);
+        assert_eq!(
+            idx.correct_ctx("kee", Some("io"), None, &cooc3).as_deref(),
+            Some("keen")
+        );
+    }
+
+    #[test]
+    fn context_refuses_when_it_cannot_decide() {
+        let idx = TypoIndex::new(["keen", "keep", "io", "calm"]);
+        // no co-occurrence with the neighbor: refusal stands
+        let cooc = pairs(&[("keen", "io")]);
+        assert_eq!(idx.correct_ctx("kee", None, Some("calm"), &cooc), None);
+        // BOTH candidates co-occur with neighbors: still refuse
+        let both = pairs(&[("keen", "io"), ("keep", "calm")]);
+        assert_eq!(idx.correct_ctx("kee", Some("calm"), Some("io"), &both), None);
+        // unique candidates ignore context entirely
+        let idx2 = TypoIndex::new(["hello", "world"]);
+        assert_eq!(idx2.correct_ctx("helo", None, None, &cooc).as_deref(), Some("hello"));
+    }
+
+    #[test]
+    fn normalize_with_context_keeps_the_pipeline_shape() {
+        let idx = TypoIndex::new(["keen", "keep", "io", "api", "key"]);
+        let cooc = pairs(&[("keen", "io")]);
+        let n = normalize_with_context("does kee io need an api key", &idx, &cooc);
+        assert!(n.tokens.contains(&"keen".to_string()), "{:?}", n.tokens);
+        assert!(n.fixes.iter().any(|(a, b)| a == "kee" && b == "keen"));
     }
 
     #[test]
