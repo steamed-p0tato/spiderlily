@@ -1,1 +1,445 @@
-{"version": 1, "rules": [{"id": "sup.account", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["account", "type", "new", "freemium", "creating", "category", "wife", "problem"], "phrases": ["account type", "type account", "new account"], "avoid": ["payment", "order", "number", "address", "newsletter", "customer", "methods", "delivery", "check", "cancel", "withdrawal", "see"]}, "responses": ["It's fantastic to hear that you would like to create a new {{Account Type}} account for your wife! I'm here to assist you in every step of the process. To get started, could you please provide me with"]}, {"id": "sup.cancel", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["withdrawal", "termination", "penalty", "fee", "early", "charge", "ushow", "t"], "phrases": ["termination penalty", "see early", "early termination"], "avoid": ["payment", "order", "number", "address", "account", "newsletter", "customer", "methods", "delivery", "cancel", "person", "name"]}, "responses": ["No worries! I'll assist you in finding the termination charge. Please provide me with your account details, and I'll look it up for you."]}, {"id": "sup.contact", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["support", "hours", "talk", "uspport", "touch", "time", "speak", "reach"], "phrases": ["customer support", "talk customer", "see hours"], "avoid": ["payment", "order", "address", "account", "newsletter", "methods", "delivery", "cancel", "withdrawal", "person", "name", "make"]}, "responses": ["Happy to hear from you! I truly understand that you would like assistance in speaking to our customer support team. Our team is readily available to help address your concerns and provide the necessar"]}, {"id": "sup.delivery", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["shipment", "offer", "ship", "damn", "city", "choose", "calling", "methods"], "phrases": ["delivery methods", "see delivery", "methods offer"], "avoid": ["payment", "order", "number", "address", "account", "newsletter", "customer", "cancel", "withdrawal", "person", "name", "make"]}, "responses": ["Oh, I would be delighted to assist you in discovering our wide array of delivery methods! Allow me to be your guide in unraveling the treasures that await you:\n\n1. Standard Shipping: The perfect choic"]}, {"id": "sup.feedback", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["make", "complaint", "consumer", "claim", "against", "file", "reclamation", "organization"], "phrases": ["make consumer", "claim against", "against ur"], "avoid": ["payment", "order", "number", "address", "account", "newsletter", "methods", "delivery", "check", "cancel", "withdrawal", "see"]}, "responses": ["I've realized you need assistance in filing a claim. Filing a claim can vary depending on the nature of the claim and the policies in place. To ensure an efficient and successful process, it would be "]}, {"id": "sup.invoice", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["person", "name", "invoice", "from", "look", "37777", "quick", "locate"], "phrases": ["person name", "from person", "invoice from"], "avoid": ["payment", "order", "address", "account", "newsletter", "customer", "methods", "delivery", "cancel", "withdrawal", "make", "complaint"]}, "responses": ["I understand your need to locate your bill with invoice number {{Invoice Number}}. Let me assist you with that. Please give me a moment to check our records and find the necessary information for you."]}, {"id": "sup.order", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["order", "purchase", "cancelling", "question", "afford", "trying", "puchase", "oorder"], "phrases": ["order number", "purchase order", "order order"], "avoid": ["payment", "address", "account", "newsletter", "customer", "methods", "delivery", "check", "withdrawal", "see", "person", "name"]}, "responses": ["I've understood you have a question regarding canceling order {{Order Number}}, and I'm here to provide you with the information you need. Please go ahead and ask your question, and I'll do my best to"]}, {"id": "sup.payment", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["payment", "list", "allowed", "modalities", "nneed", "methoids", "checking", "assikstance"], "phrases": ["payment methods", "allowed payment", "payment options"], "avoid": ["order", "number", "address", "account", "newsletter", "customer", "delivery", "cancel", "withdrawal", "person", "name", "make"]}, "responses": ["Of course! I appreciate your attempt to access the list of our available payment methods. Allow me to provide you with all the information you need to fulfill your query. Here's a comprehensive list o"]}, {"id": "sup.refund", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["cases", "ask", "reimbursed", "refunds", "policy", "situations", "request", "reimbursement"], "phrases": ["check cases", "cases ask", "ask reimbursed"], "avoid": ["payment", "order", "number", "address", "account", "newsletter", "customer", "methods", "delivery", "cancel", "withdrawal", "person"]}, "responses": ["I'm cognizant of the fact that you're unsure about how to access our reimbursement policy. No worries, I'm here to guide you through it. To view our reimbursement policy, please visit our website and "]}, {"id": "sup.shipping", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["address", "update", "editing", "wrong", "troubles", "trouble", "modifying", "modify"], "phrases": ["delivery address"], "avoid": ["payment", "order", "number", "account", "newsletter", "customer", "methods", "check", "cancel", "withdrawal", "see", "person"]}, "responses": ["I'm happy to help! If you need information on modifying your delivery address, we are here to assist you. Simply provide us with the new address details, and our team will ensure that your package is "]}, {"id": "sup.subscription", "domain": "support", "priority": 5, "topic": "support", "triggers": {"keywords": ["newsletter", "subscription", "up", "unsubscribe", "tro", "subscrie", "subscribe", "sign"], "phrases": ["company newsletter"], "avoid": ["payment", "order", "number", "address", "account", "customer", "methods", "delivery", "check", "withdrawal", "see", "person"]}, "responses": ["I can sense that you're trying to unsubscribe from our company newsletter. I apologize for any inconvenience this may have caused. To assist you further, please provide me with the email address you u"]}]}
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "sup.account",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "account",
+          "type",
+          "new",
+          "freemium",
+          "creating",
+          "category",
+          "wife",
+          "problem"
+        ],
+        "phrases": [
+          "account type",
+          "type account",
+          "new account"
+        ],
+        "avoid": [
+          "payment",
+          "order",
+          "number",
+          "address",
+          "newsletter",
+          "customer",
+          "methods",
+          "delivery",
+          "check",
+          "cancel",
+          "withdrawal",
+          "see"
+        ]
+      },
+      "responses": [
+        "It's fantastic to hear that you would like to create a new {{Account Type}} account for your wife! I'm here to assist you in every step of the process. To get started, could you please provide me with"
+      ]
+    },
+    {
+      "id": "sup.cancel",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "withdrawal",
+          "termination",
+          "penalty",
+          "fee",
+          "early",
+          "charge",
+          "ushow",
+          "t",
+          "cancellation",
+          "penalties",
+          "fees",
+          "canceling"
+        ],
+        "phrases": [
+          "termination penalty",
+          "see early",
+          "early termination"
+        ],
+        "avoid": [
+          "payment",
+          "order",
+          "number",
+          "address",
+          "account",
+          "newsletter",
+          "customer",
+          "methods",
+          "delivery",
+          "cancel",
+          "person",
+          "name"
+        ]
+      },
+      "responses": [
+        "No worries! I'll assist you in finding the termination charge. Please provide me with your account details, and I'll look it up for you."
+      ]
+    },
+    {
+      "id": "sup.contact",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "support",
+          "hours",
+          "talk",
+          "uspport",
+          "touch",
+          "time",
+          "speak",
+          "reach"
+        ],
+        "phrases": [
+          "customer support",
+          "talk customer",
+          "see hours"
+        ],
+        "avoid": [
+          "payment",
+          "order",
+          "address",
+          "account",
+          "newsletter",
+          "methods",
+          "delivery",
+          "cancel",
+          "withdrawal",
+          "person",
+          "name",
+          "make"
+        ]
+      },
+      "responses": [
+        "Happy to hear from you! I truly understand that you would like assistance in speaking to our customer support team. Our team is readily available to help address your concerns and provide the necessar"
+      ]
+    },
+    {
+      "id": "sup.delivery",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "shipment",
+          "offer",
+          "ship",
+          "damn",
+          "city",
+          "choose",
+          "calling",
+          "methods"
+        ],
+        "phrases": [
+          "delivery methods",
+          "see delivery",
+          "methods offer"
+        ],
+        "avoid": [
+          "payment",
+          "order",
+          "number",
+          "address",
+          "account",
+          "newsletter",
+          "customer",
+          "cancel",
+          "withdrawal",
+          "person",
+          "name",
+          "make"
+        ]
+      },
+      "responses": [
+        "Oh, I would be delighted to assist you in discovering our wide array of delivery methods! Allow me to be your guide in unraveling the treasures that await you:\n\n1. Standard Shipping: The perfect choic"
+      ]
+    },
+    {
+      "id": "sup.feedback",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "make",
+          "complaint",
+          "consumer",
+          "claim",
+          "against",
+          "file",
+          "reclamation",
+          "organization"
+        ],
+        "phrases": [
+          "make consumer",
+          "claim against",
+          "against ur"
+        ],
+        "avoid": [
+          "payment",
+          "order",
+          "number",
+          "address",
+          "account",
+          "newsletter",
+          "methods",
+          "delivery",
+          "check",
+          "cancel",
+          "withdrawal",
+          "see"
+        ]
+      },
+      "responses": [
+        "I've realized you need assistance in filing a claim. Filing a claim can vary depending on the nature of the claim and the policies in place. To ensure an efficient and successful process, it would be "
+      ]
+    },
+    {
+      "id": "sup.invoice",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "person",
+          "name",
+          "invoice",
+          "from",
+          "look",
+          "37777",
+          "quick",
+          "locate"
+        ],
+        "phrases": [
+          "person name",
+          "from person",
+          "invoice from"
+        ],
+        "avoid": [
+          "payment",
+          "order",
+          "address",
+          "account",
+          "newsletter",
+          "customer",
+          "methods",
+          "delivery",
+          "cancel",
+          "withdrawal",
+          "make",
+          "complaint"
+        ]
+      },
+      "responses": [
+        "I understand your need to locate your bill with invoice number {{Invoice Number}}. Let me assist you with that. Please give me a moment to check our records and find the necessary information for you."
+      ]
+    },
+    {
+      "id": "sup.order",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "order",
+          "purchase",
+          "cancelling",
+          "question",
+          "afford",
+          "trying",
+          "puchase",
+          "oorder"
+        ],
+        "phrases": [
+          "order number",
+          "purchase order",
+          "order order"
+        ],
+        "avoid": [
+          "payment",
+          "address",
+          "account",
+          "newsletter",
+          "customer",
+          "methods",
+          "delivery",
+          "check",
+          "withdrawal",
+          "see",
+          "person",
+          "name"
+        ]
+      },
+      "responses": [
+        "I've understood you have a question regarding canceling order {{Order Number}}, and I'm here to provide you with the information you need. Please go ahead and ask your question, and I'll do my best to"
+      ]
+    },
+    {
+      "id": "sup.payment",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "payment",
+          "list",
+          "allowed",
+          "modalities",
+          "nneed",
+          "methoids",
+          "checking",
+          "assikstance"
+        ],
+        "phrases": [
+          "payment methods",
+          "allowed payment",
+          "payment options"
+        ],
+        "avoid": [
+          "order",
+          "number",
+          "address",
+          "account",
+          "newsletter",
+          "customer",
+          "delivery",
+          "cancel",
+          "withdrawal",
+          "person",
+          "name",
+          "make"
+        ]
+      },
+      "responses": [
+        "Of course! I appreciate your attempt to access the list of our available payment methods. Allow me to provide you with all the information you need to fulfill your query. Here's a comprehensive list o"
+      ]
+    },
+    {
+      "id": "sup.refund",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "cases",
+          "ask",
+          "reimbursed",
+          "refunds",
+          "policy",
+          "situations",
+          "request",
+          "reimbursement"
+        ],
+        "phrases": [
+          "check cases",
+          "cases ask",
+          "ask reimbursed"
+        ],
+        "avoid": [
+          "payment",
+          "order",
+          "number",
+          "address",
+          "account",
+          "newsletter",
+          "customer",
+          "methods",
+          "delivery",
+          "cancel",
+          "withdrawal",
+          "person"
+        ]
+      },
+      "responses": [
+        "I'm cognizant of the fact that you're unsure about how to access our reimbursement policy. No worries, I'm here to guide you through it. To view our reimbursement policy, please visit our website and "
+      ]
+    },
+    {
+      "id": "sup.shipping",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "address",
+          "update",
+          "editing",
+          "wrong",
+          "troubles",
+          "trouble",
+          "modifying",
+          "modify"
+        ],
+        "phrases": [
+          "delivery address"
+        ],
+        "avoid": [
+          "payment",
+          "order",
+          "number",
+          "account",
+          "newsletter",
+          "customer",
+          "methods",
+          "check",
+          "cancel",
+          "withdrawal",
+          "see",
+          "person"
+        ]
+      },
+      "responses": [
+        "I'm happy to help! If you need information on modifying your delivery address, we are here to assist you. Simply provide us with the new address details, and our team will ensure that your package is "
+      ]
+    },
+    {
+      "id": "sup.subscription",
+      "domain": "support",
+      "priority": 5,
+      "topic": "support",
+      "triggers": {
+        "keywords": [
+          "newsletter",
+          "subscription",
+          "up",
+          "unsubscribe",
+          "tro",
+          "subscrie",
+          "subscribe",
+          "sign"
+        ],
+        "phrases": [
+          "company newsletter"
+        ],
+        "avoid": [
+          "payment",
+          "order",
+          "number",
+          "address",
+          "account",
+          "customer",
+          "methods",
+          "delivery",
+          "check",
+          "withdrawal",
+          "see",
+          "person"
+        ]
+      },
+      "responses": [
+        "I can sense that you're trying to unsubscribe from our company newsletter. I apologize for any inconvenience this may have caused. To assist you further, please provide me with the email address you u"
+      ]
+    }
+  ]
+}
