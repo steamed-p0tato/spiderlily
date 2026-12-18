@@ -63,9 +63,9 @@ held-out phrasings** the miner never saw.
 Measured by the pure-Rust binary (`lily --rules pack.json --eval evals.jsonl`,
 release build — no Python in the measured path):
 
-1. Accuracy: **92.4%** (610/660)
-2. Wrong-answer rate (false positives): **1.5%** (10/660 wrong-rule hits);
-   40 queries (**6.1%**) abstained and escalated instead of guessing
+1. Accuracy: **92.9%** (613/660)
+2. Wrong-answer rate (false positives): **0.15%** (1/660 wrong-rule hits);
+   46 queries (**7.0%**) abstained and escalated instead of guessing
 3. Latency: p50 **4 µs**, p99 **7 µs** (single core, release build)
 4. Rules: 11 (one per category), pack size ~6 KB
 
