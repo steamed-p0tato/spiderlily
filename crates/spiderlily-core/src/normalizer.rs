@@ -78,19 +78,25 @@ impl TypoIndex {
     /// order ids and amounts must survive), is not already in the vocabulary,
     /// and exactly one vocabulary word is one edit away.
     pub fn correct(&self, token: &str) -> Option<String> {
-        self.correct_ctx(token, None, None, &HashSet::new())
+        self.correct_ctx(token, None, None, &HashSet::new(), &HashSet::new())
     }
 
-    /// [`correct`](Self::correct) with neighbor context: when several words
-    /// are one edit away and no insertion tiebreak decides, a candidate that
-    /// co-occurs (inside the pack's own term groups) with the previous or
-    /// next token wins — but only if exactly one candidate does.
+    /// [`correct`](Self::correct) with neighbor context and a support gate:
+    /// when several words are one edit away and no insertion tiebreak
+    /// decides, a candidate that co-occurs (inside the pack's own term
+    /// groups) with the previous or next token wins — but only if exactly one
+    /// candidate does. `support` lists the vocabulary words the pack itself
+    /// vouches for (multi-word context or >=2 rules); when it is non-empty,
+    /// lone keywords (mined misspellings like "nneed") are never correction
+    /// targets — that inversion turned correct words into misspellings and
+    /// safe abstains into wrong answers (issue #12).
     pub fn correct_ctx(
         &self,
         token: &str,
         prev: Option<&str>,
         next: Option<&str>,
         cooc: &HashSet<(Box<str>, Box<str>)>,
+        support: &HashSet<Box<str>>,
     ) -> Option<String> {
         if token.len() < 3
             || !token.chars().any(|c| c.is_ascii_alphabetic())
@@ -121,6 +127,18 @@ impl TypoIndex {
             .collect();
         matched.sort_unstable();
         matched.dedup();
+        // Support gate (issue #12): a word the pack itself vouches for — it
+        // lives in a multi-word group/phrase, or >=2 rules declare it — is a
+        // trustworthy correction target. A LONE keyword (a mined misspelling
+        // like "nneed") is not: correcting "need" into it inverts the truth
+        // and turns a safe abstain into a wrong answer. Empty support = a
+        // pack with no such structure at all: gate off, legacy behavior.
+        if !support.is_empty() {
+            matched.retain(|w| support.contains(*w));
+            if matched.is_empty() {
+                return None;
+            }
+        }
         // Ambiguity tiebreak: dropped letters are the dominant typo class in
         // real traffic ("opn"->"open", "kee"->"keen"). When several words are
         // one edit away and exactly ONE is a pure one-letter insertion over
@@ -245,11 +263,13 @@ pub fn normalize_with_index(input: &str, index: &TypoIndex) -> Normalized {
 }
 
 /// [`normalize_with_index`] with a neighbor co-occurrence map for the
-/// context-aware ambiguity tiebreak (see [`TypoIndex::correct_ctx`]).
+/// context-aware ambiguity tiebreak (see [`TypoIndex::correct_ctx`]) and a
+/// support set gating which vocabulary words may be correction targets.
 pub fn normalize_with_context(
     input: &str,
     index: &TypoIndex,
     cooc: &HashSet<(Box<str>, Box<str>)>,
+    support: &HashSet<Box<str>>,
 ) -> Normalized {
     let basic = normalize_basic(input);
     let mut tokens: Vec<String> = Vec::with_capacity(basic.len());
@@ -257,7 +277,7 @@ pub fn normalize_with_context(
     for (i, token) in basic.iter().enumerate() {
         let prev = if i > 0 { Some(basic[i - 1].as_str()) } else { None };
         let next = basic.get(i + 1).map(|s| s.as_str());
-        match index.correct_ctx(token, prev, next, cooc) {
+        match index.correct_ctx(token, prev, next, cooc, support) {
             Some(corrected) => {
                 fixes.push((token.clone(), corrected.clone()));
                 tokens.push(corrected);
@@ -616,19 +636,19 @@ mod tests {
         // "keen" co-occurs with the next token "io" -> keen wins
         let cooc = pairs(&[("keen", "io")]);
         assert_eq!(
-            idx.correct_ctx("kee", None, Some("io"), &cooc).as_deref(),
+            idx.correct_ctx("kee", None, Some("io"), &cooc, &HashSet::new()).as_deref(),
             Some("keen")
         );
         // a pack where "keep" is the one that lives next to "io" flips the pick
         let cooc2 = pairs(&[("keep", "io")]);
         assert_eq!(
-            idx.correct_ctx("kee", None, Some("io"), &cooc2).as_deref(),
+            idx.correct_ctx("kee", None, Some("io"), &cooc2, &HashSet::new()).as_deref(),
             Some("keep")
         );
         // previous token works too
         let cooc3 = pairs(&[("keen", "io")]);
         assert_eq!(
-            idx.correct_ctx("kee", Some("io"), None, &cooc3).as_deref(),
+            idx.correct_ctx("kee", Some("io"), None, &cooc3, &HashSet::new()).as_deref(),
             Some("keen")
         );
     }
@@ -638,22 +658,72 @@ mod tests {
         let idx = TypoIndex::new(["keen", "keep", "io", "calm"]);
         // no co-occurrence with the neighbor: refusal stands
         let cooc = pairs(&[("keen", "io")]);
-        assert_eq!(idx.correct_ctx("kee", None, Some("calm"), &cooc), None);
+        assert_eq!(idx.correct_ctx("kee", None, Some("calm"), &cooc, &HashSet::new()), None);
         // BOTH candidates co-occur with neighbors: still refuse
         let both = pairs(&[("keen", "io"), ("keep", "calm")]);
-        assert_eq!(idx.correct_ctx("kee", Some("calm"), Some("io"), &both), None);
+        assert_eq!(idx.correct_ctx("kee", Some("calm"), Some("io"), &both, &HashSet::new()), None);
         // unique candidates ignore context entirely
         let idx2 = TypoIndex::new(["hello", "world"]);
-        assert_eq!(idx2.correct_ctx("helo", None, None, &cooc).as_deref(), Some("hello"));
+        assert_eq!(idx2.correct_ctx("helo", None, None, &cooc, &HashSet::new()).as_deref(), Some("hello"));
     }
 
     #[test]
     fn normalize_with_context_keeps_the_pipeline_shape() {
         let idx = TypoIndex::new(["keen", "keep", "io", "api", "key"]);
         let cooc = pairs(&[("keen", "io")]);
-        let n = normalize_with_context("does kee io need an api key", &idx, &cooc);
+        let n = normalize_with_context("does kee io need an api key", &idx, &cooc, &HashSet::new());
         assert!(n.tokens.contains(&"keen".to_string()), "{:?}", n.tokens);
         assert!(n.fixes.iter().any(|(a, b)| a == "kee" && b == "keen"));
+    }
+
+    // ---- issue #12: the support gate. A mined misspelling is a LONE keyword
+    // ("nneed", "assikstance"); a trustworthy correction target is either
+    // paired with neighbors by the pack itself (cooc) or referenced by >=2
+    // rules. Without the gate the corrector INVERTS correct words into the
+    // pack's misspellings ("need" -> "nneed") and flips safe abstains into
+    // wrong answers. An empty support set disables the gate (a pack with no
+    // multi-word structure and no shared keywords keeps legacy behavior).
+
+    fn supported(words: &[&str]) -> HashSet<Box<str>> {
+        words.iter().map(|w| w.to_string().into_boxed_str()).collect()
+    }
+
+    #[test]
+    fn lone_keywords_are_not_correction_targets() {
+        let idx = TypoIndex::new(["nneed", "assikstance", "payment", "open", "fmi"]);
+        // "open" is supported (it lives in a multi-word group in the real pack)
+        let support = supported(&["open", "fmi"]);
+        // the inversion is blocked
+        assert_eq!(idx.correct_ctx("need", None, None, &HashSet::new(), &support), None);
+        assert_eq!(idx.correct_ctx("assistance", None, None, &HashSet::new(), &support), None);
+        // supported targets still correct
+        assert_eq!(
+            idx.correct_ctx("opn", None, Some("fmi"), &HashSet::new(), &support).as_deref(),
+            Some("open")
+        );
+    }
+
+    #[test]
+    fn empty_support_disables_the_gate() {
+        // a pack with no structure at all keeps the legacy correction behavior
+        let idx = TypoIndex::new(["nneed", "payment"]);
+        let n = normalize_with_context("i nneed help", &idx, &HashSet::new(), &HashSet::new());
+        assert!(n.tokens.contains(&"nneed".to_string()));
+        let n2 = normalize_with_context("i need help", &idx, &HashSet::new(), &HashSet::new());
+        // legacy: "need" corrects toward the lone keyword (gate off)
+        assert!(n2.fixes.iter().any(|(a, b)| a == "need" && b == "nneed"));
+    }
+
+    #[test]
+    fn support_gate_keeps_the_context_win() {
+        // kee -> keen still works: "keen" is supported via its co-occurrence
+        let idx = TypoIndex::new(["keen", "keep", "io"]);
+        let cooc = pairs(&[("keen", "io")]);
+        let support = supported(&["keen", "io"]);
+        assert_eq!(
+            idx.correct_ctx("kee", None, Some("io"), &cooc, &support).as_deref(),
+            Some("keen")
+        );
     }
 
     #[test]
